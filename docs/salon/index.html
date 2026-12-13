@@ -7,7 +7,7 @@
   <meta name="description" content="Log in with your salon credentials to manage stylists, live menu pricing, customer orders, booking slots, and generate your scannable QR code." />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-  <script src="../shared-store.js"></script>
+  <script src="../shared-store.js?v=4"></script>
   <style>
     .glass-pearl {
       background: rgba(255, 255, 255, 0.88);
@@ -91,19 +91,25 @@
         </button>
       </div>
 
-      <div id="authErrorBanner" class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"></div>
+      <div id="authErrorBanner" class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 space-y-2"></div>
+      <div id="authLocationStatus" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"></div>
 
       <!-- Form 1: Sign In with Required Credentials -->
-      <form id="authLoginForm" onsubmit="handleAuthLogin(event)" class="space-y-4 text-xs">
+      <form id="authLoginForm" novalidate onsubmit="handleAuthLogin(event)" class="space-y-4 text-xs">
         <div>
-          <label class="block font-semibold text-zinc-700 mb-1">Registered Official Email ID *</label>
-          <input id="loginEmail" type="email" required placeholder="e.g. manager@yourbrand.com"
+          <label class="block font-semibold text-zinc-700 mb-1">Registered Official Email ID or Phone *</label>
+          <input id="loginEmail" type="text" placeholder="e.g. manager@yourbrand.com or +91 98765 43210"
             class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
+        </div>
+
+        <div id="savedSalonsQuickSwitch" class="hidden space-y-1.5">
+          <span class="block text-[11px] font-semibold text-zinc-500">Registered salons on this browser (click to fill email):</span>
+          <div id="savedSalonsChips" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <div>
           <label class="block font-semibold text-zinc-700 mb-1">Account Password *</label>
-          <input id="loginPassword" type="password" required minlength="4" placeholder="Enter your password"
+          <input id="loginPassword" type="password" placeholder="Enter your password"
             class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
         </div>
 
@@ -121,11 +127,11 @@
       </form>
 
       <!-- Form 2: Register New Salon -->
-      <form id="authRegisterForm" onsubmit="handleAuthRegister(event)" class="hidden space-y-3.5 text-xs">
+      <form id="authRegisterForm" novalidate onsubmit="handleAuthRegister(event)" class="hidden space-y-3.5 text-xs">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-zinc-700 mb-1">Salon Business Name *</label>
-            <input id="gateSalonName" type="text" required placeholder="e.g. Bella Hair & Spa"
+            <input id="gateSalonName" type="text" placeholder="e.g. Bella Hair & Spa"
               class="w-full rounded-xl border border-zinc-200 bg-white p-3 font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
           </div>
           <div>
@@ -138,12 +144,12 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-zinc-700 mb-1">Official Email Address *</label>
-            <input id="gateEmail" type="email" required placeholder="e.g. owner@bellasalon.com"
+            <input id="gateEmail" type="email" placeholder="e.g. owner@bellasalon.com"
               class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
           </div>
           <div>
             <label class="block font-semibold text-zinc-700 mb-1">Create Password *</label>
-            <input id="gatePassword" type="password" required minlength="4" placeholder="Min 4 characters"
+            <input id="gatePassword" type="password" placeholder="Min 4 characters"
               class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
           </div>
         </div>
@@ -151,7 +157,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-zinc-700 mb-1">Contact Phone / WhatsApp *</label>
-            <input id="gatePhone" type="tel" required placeholder="+91 98765 43210"
+            <input id="gatePhone" type="tel" placeholder="+91 98765 43210"
               class="w-full rounded-xl border border-zinc-200 bg-white p-3 font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
           </div>
           <div>
@@ -167,12 +173,12 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-zinc-700 mb-1">City *</label>
-            <input id="gateCity" type="text" required placeholder="e.g. Bengaluru"
+            <input id="gateCity" type="text" placeholder="e.g. Bengaluru"
               class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
           </div>
           <div>
             <label class="block font-semibold text-zinc-700 mb-1">Neighborhood / Area *</label>
-            <input id="gateArea" type="text" required placeholder="e.g. Indiranagar"
+            <input id="gateArea" type="text" placeholder="e.g. Indiranagar"
               class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
           </div>
         </div>
@@ -180,11 +186,11 @@
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="font-semibold text-zinc-700">Complete Street Address *</label>
-            <button type="button" onclick="detectSalonGps('#gateCity', '#gateArea', '#gateAddress')" class="text-[11px] font-bold text-indigo-700 hover:underline">
+            <button type="button" onclick="detectSalonGps('#gateCity', '#gateArea', '#gateAddress', this)" class="text-[11px] font-bold text-indigo-700 hover:underline">
               📍 Auto-detect GPS Location
             </button>
           </div>
-          <input id="gateAddress" type="text" required placeholder="e.g. #42, 100ft Road, Indiranagar, Bengaluru"
+          <input id="gateAddress" type="text" placeholder="e.g. #42, 100ft Road, Indiranagar, Bengaluru"
             class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
         </div>
 
@@ -756,7 +762,7 @@
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="font-semibold text-zinc-700">Full Address *</label>
-            <button type="button" onclick="detectSalonGps('#editSalonCityInput', '#editSalonAreaInput', '#editSalonAddressInput')" class="text-[11px] font-bold text-indigo-700 hover:underline">
+            <button type="button" onclick="detectSalonGps('#editSalonCityInput', '#editSalonAreaInput', '#editSalonAddressInput', this)" class="text-[11px] font-bold text-indigo-700 hover:underline">
               📍 Detect GPS
             </button>
           </div>
@@ -886,14 +892,31 @@
     let lastQrObject = null;
     let currentExtractedItems = [];
 
-    function showAuthError(msg) {
+    function showAuthError(msg, registerHintEmail) {
       const el = document.getElementById('authErrorBanner');
       if (!el) return;
       if (!msg) {
         el.classList.add('hidden');
-        el.innerText = '';
+        el.innerHTML = '';
       } else {
-        el.innerText = msg;
+        el.innerHTML = `<div>${escapeHtml(msg)}</div>`;
+        if (registerHintEmail) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mt-1.5 rounded-lg bg-rose-900 text-white px-3 py-1.5 text-[11px] font-bold hover:bg-rose-800';
+          btn.innerText = `Register "${registerHintEmail}" as a New Salon →`;
+          btn.onclick = () => {
+            switchAuthTab('register');
+            if (registerHintEmail.includes('@')) {
+              document.getElementById('gateEmail').value = registerHintEmail;
+            } else {
+              document.getElementById('gatePhone').value = registerHintEmail;
+            }
+            document.getElementById('gatePassword').value = document.getElementById('loginPassword').value || '';
+            document.getElementById('gateSalonName').focus();
+          };
+          el.appendChild(btn);
+        }
         el.classList.remove('hidden');
       }
     }
@@ -910,6 +933,8 @@
 
     function switchAuthTab(tab) {
       showAuthError('');
+      const locStatus = document.getElementById('authLocationStatus');
+      if (locStatus) locStatus.classList.add('hidden');
       const regForm = document.getElementById('authRegisterForm');
       const loginForm = document.getElementById('authLoginForm');
       const regBtn = document.getElementById('tabRegisterBtn');
@@ -928,34 +953,65 @@
       }
     }
 
-    async function detectSalonGps(citySelector, areaSelector, addrSelector) {
-      if (!navigator.geolocation) {
-        alert('Geolocation is not supported in this browser.');
+    function renderSavedSalonChips() {
+      const wrap = document.getElementById('savedSalonsQuickSwitch');
+      const chips = document.getElementById('savedSalonsChips');
+      if (!wrap || !chips) return;
+      const list = Store.listSalons(false);
+      if (list.length === 0) {
+        wrap.classList.add('hidden');
+        chips.innerHTML = '';
         return;
       }
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          pendingGpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          try {
-            const resp = await fetch(
-              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`,
-            );
-            if (resp.ok) {
-              const data = await resp.json();
-              const a = data.address || {};
-              const city = a.city || a.town || a.state_district || a.state || '';
-              const area = a.suburb || a.neighbourhood || a.city_district || a.road || '';
-              if (city && document.querySelector(citySelector)) document.querySelector(citySelector).value = city;
-              if (area && document.querySelector(areaSelector)) document.querySelector(areaSelector).value = area;
-              if (data.display_name && document.querySelector(addrSelector)) {
-                document.querySelector(addrSelector).value = data.display_name.split(',').slice(0, 4).join(', ');
-              }
-            }
-          } catch (_) {}
-          showToast('✓ GPS coordinates captured for accurate nearby customer matching.');
-        },
-        () => alert('Could not access GPS location. Please type your city and area manually.'),
-      );
+      wrap.classList.remove('hidden');
+      chips.innerHTML = '';
+      list.slice(0, 6).forEach((s) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-800';
+        b.innerText = `${s.name} (${s.email || s.phone})`;
+        b.onclick = () => {
+          document.getElementById('loginEmail').value = s.email || s.phone || '';
+          document.getElementById('loginPassword').focus();
+        };
+        chips.appendChild(b);
+      });
+    }
+
+    async function detectSalonGps(citySelector, areaSelector, addrSelector, btnEl) {
+      const origLabel = btnEl ? btnEl.innerText : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerText = '⏳ Detecting location...';
+      }
+      showAuthError('');
+      try {
+        const loc = await Store.detectCurrentLocation();
+        if (loc.lat && loc.lng) {
+          pendingGpsCoords = { lat: loc.lat, lng: loc.lng };
+        }
+        const cityEl = document.querySelector(citySelector);
+        const areaEl = document.querySelector(areaSelector);
+        const addrEl = document.querySelector(addrSelector);
+        if (cityEl && loc.city) cityEl.value = loc.city;
+        if (areaEl && loc.area) areaEl.value = loc.area;
+        if (addrEl && loc.address) addrEl.value = loc.address;
+
+        const locStatus = document.getElementById('authLocationStatus');
+        if (locStatus && document.getElementById('authGateContainer') && !document.getElementById('authGateContainer').classList.contains('hidden')) {
+          locStatus.innerText = `✓ Location detected (${loc.source === 'gps' ? 'GPS' : 'Network'}): ${loc.formattedLocation || loc.address}`;
+          locStatus.classList.remove('hidden');
+        } else {
+          showToast(`✓ Location detected: ${loc.formattedLocation || loc.address}`);
+        }
+      } catch (err) {
+        showAuthError(err.message || 'Auto location failed. Please enter your city and area manually.');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerText = origLabel || '📍 Auto-detect GPS Location';
+        }
+      }
     }
 
     function handleAuthRegister(e) {
@@ -977,7 +1033,7 @@
           lng: pendingGpsCoords.lng,
         });
         activeSalon = salon;
-        renderAuthenticatedDashboard();
+        checkAuthAndRender();
         showToast(`✓ Registered "${salon.name}" and generated your working QR code!`);
         setTimeout(() => {
           document.getElementById('qrSection')?.scrollIntoView({ behavior: 'smooth' });
@@ -990,16 +1046,17 @@
     function handleAuthLogin(e) {
       if (e) e.preventDefault();
       showAuthError('');
+      const identifier = (document.getElementById('loginEmail').value || '').trim();
+      const password = (document.getElementById('loginPassword').value || '').trim();
       try {
-        const salon = Store.loginSalon(
-          document.getElementById('loginEmail').value,
-          document.getElementById('loginPassword').value,
-        );
+        const salon = Store.loginSalon(identifier, password);
         activeSalon = salon;
-        renderAuthenticatedDashboard();
+        checkAuthAndRender();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         showToast(`✓ Signed in to "${salon.name}". Working QR code & live dashboard loaded.`);
       } catch (err) {
-        showAuthError(err.message);
+        const notFound = String(err.message || '').includes('No registered salon found');
+        showAuthError(err.message, notFound ? identifier : '');
       }
     }
 
@@ -1028,6 +1085,9 @@
         authGate.classList.remove('hidden');
         navbar.classList.add('hidden');
         dashboard.classList.add('hidden');
+        renderSavedSalonChips();
+        const existingSalons = Store.listSalons(false);
+        switchAuthTab(existingSalons.length > 0 ? 'login' : 'register');
         return;
       }
 

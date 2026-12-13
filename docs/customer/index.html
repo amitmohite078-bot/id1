@@ -6,7 +6,7 @@
   <title>SalonBridge — Find Salons Near You & Book Slots</title>
   <meta name="description" content="Log in with your email and location to discover verified salons near you, browse live menus, and book real-time slots." />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="../shared-store.js"></script>
+  <script src="../shared-store.js?v=4"></script>
   <style>
     .glass-pearl {
       background: rgba(255, 255, 255, 0.90);
@@ -110,7 +110,7 @@
 
       <div id="custAuthError" class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"></div>
 
-      <form id="custAuthForm" onsubmit="handleCustomerAuth(event)" class="space-y-3.5 text-xs">
+      <form id="custAuthForm" novalidate onsubmit="handleCustomerAuth(event)" class="space-y-3.5 text-xs">
         <div>
           <label class="block font-semibold text-zinc-700 mb-1">Email Address *</label>
           <input id="authCustEmail" type="email" required placeholder="e.g. priya@gmail.com"
@@ -120,12 +120,13 @@
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="font-semibold text-zinc-700">Your Location (Area / City) *</label>
-            <button type="button" onclick="detectCustomerGps('#authCustLocation')" class="text-[11px] font-bold text-indigo-700 hover:underline">
-              📍 Use Current GPS Location
+            <button type="button" onclick="detectCustomerGps('#authCustLocation', this)" class="text-[11px] font-bold text-indigo-700 hover:underline">
+              📍 Auto-Detect Location
             </button>
           </div>
           <input id="authCustLocation" type="text" required placeholder="e.g. Indiranagar, Bengaluru"
             class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
+          <p id="custLocationStatus" class="hidden text-[11px] font-medium text-emerald-700 mt-1"></p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -170,8 +171,8 @@
             <button type="button" onclick="editCustomerLocation()" class="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm">
               ✏️ Change Location
             </button>
-            <button type="button" onclick="detectAndRefreshLocation()" class="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-zinc-50 shadow-sm">
-              📍 Detect GPS
+            <button type="button" onclick="detectAndRefreshLocation(this)" class="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-zinc-50 shadow-sm">
+              📍 Auto-Detect Location
             </button>
           </div>
         </div>
@@ -445,58 +446,86 @@
       }
     }
 
-    async function detectCustomerGps(targetSelector) {
-      if (!navigator.geolocation) {
-        alert('Geolocation is not supported in this browser.');
-        return;
+    async function detectCustomerGps(targetSelector, btnEl) {
+      const originalLabel = btnEl ? btnEl.innerText : '';
+      const statusEl = document.getElementById('custLocationStatus');
+      showAuthError('');
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerText = '⏳ Detecting location...';
       }
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          pendingCustomerCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          try {
-            const resp = await fetch(
-              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`,
-            );
-            if (resp.ok) {
-              const data = await resp.json();
-              const a = data.address || {};
-              const area = a.suburb || a.neighbourhood || a.city_district || '';
-              const city = a.city || a.town || a.state_district || a.state || '';
-              const formatted = [area, city].filter(Boolean).join(', ') || data.display_name || '';
-              if (formatted && targetSelector && document.querySelector(targetSelector)) {
-                document.querySelector(targetSelector).value = formatted;
-              }
-              return formatted;
-            }
-          } catch (_) {}
-          showToast('✓ GPS coordinates captured.');
-        },
-        () => alert('Location permission denied. Please enter your city or neighborhood manually.'),
-      );
+      if (statusEl) {
+        statusEl.innerText = 'Detecting your GPS / network location...';
+        statusEl.className = 'text-[11px] font-medium text-indigo-700 mt-1';
+        statusEl.classList.remove('hidden');
+      }
+      try {
+        const loc = await Store.detectCurrentLocation();
+        if (loc.lat != null && loc.lng != null) {
+          pendingCustomerCoords = { lat: loc.lat, lng: loc.lng };
+        }
+        const label =
+          loc.formattedLocation ||
+          loc.address ||
+          (loc.lat != null && loc.lng != null ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : '');
+        const inputEl = targetSelector ? document.querySelector(targetSelector) : null;
+        if (label && inputEl) {
+          inputEl.value = label;
+        }
+        if (statusEl) {
+          statusEl.innerText =
+            loc.source === 'gps'
+              ? `✓ Detected via GPS: ${label}`
+              : `✓ Detected approximate area: ${label} (edit if needed)`;
+          statusEl.className = 'text-[11px] font-medium text-emerald-700 mt-1';
+          statusEl.classList.remove('hidden');
+        }
+        showToast(label ? `✓ Location detected: ${label}` : '✓ Coordinates captured.');
+        return label;
+      } catch (err) {
+        const msg = err?.message || 'Could not auto-detect location. Please enter your city or neighborhood manually.';
+        if (statusEl) {
+          statusEl.innerText = msg;
+          statusEl.className = 'text-[11px] font-medium text-amber-700 mt-1';
+          statusEl.classList.remove('hidden');
+        } else {
+          showAuthError(msg);
+        }
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerText = originalLabel || '📍 Auto-Detect Location';
+        }
+      }
     }
 
-    async function detectAndRefreshLocation() {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          pendingCustomerCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          let label = '';
-          try {
-            const resp = await fetch(
-              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`,
-            );
-            if (resp.ok) {
-              const data = await resp.json();
-              const a = data.address || {};
-              label = [a.suburb || a.neighbourhood, a.city || a.town || a.state_district].filter(Boolean).join(', ');
-            }
-          } catch (_) {}
-          Store.updateCustomerLocation(label || undefined, pos.coords.latitude, pos.coords.longitude);
-          renderNearbySalons();
-          showToast('✓ Updated your location via GPS.');
-        },
-        () => alert('Could not detect GPS. Use "Change Location" to type your neighborhood or city.'),
-      );
+    async function detectAndRefreshLocation(btnEl) {
+      const originalLabel = btnEl ? btnEl.innerText : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerText = '⏳ Detecting...';
+      }
+      try {
+        const loc = await Store.detectCurrentLocation();
+        if (loc.lat != null && loc.lng != null) {
+          pendingCustomerCoords = { lat: loc.lat, lng: loc.lng };
+        }
+        const label = loc.formattedLocation || loc.address || '';
+        Store.updateCustomerLocation(label || undefined, loc.lat ?? undefined, loc.lng ?? undefined);
+        renderNearbySalons();
+        showToast(
+          loc.source === 'gps'
+            ? `✓ Updated location via GPS: ${label || 'Coordinates updated'}`
+            : `✓ Updated approximate location: ${label || 'Coordinates updated'}`,
+        );
+      } catch (err) {
+        showToast(err?.message || 'Could not detect location. Use "Change Location" to enter your city manually.');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerText = originalLabel || '📍 Auto-Detect Location';
+        }
+      }
     }
 
     function handleCustomerAuth(e) {

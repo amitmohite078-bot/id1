@@ -25,14 +25,16 @@ export default function SearchPage() {
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const [loading, setLoading] = useState(false);
+  const [detectingLocation, setDetectingLocation] = useState(false);
   const [coords, setCoords] = useState<{ lat?: number; lng?: number }>({});
 
-  async function runSearch(overrideCoords?: { lat?: number; lng?: number }) {
+  async function runSearch(overrideCoords?: { lat?: number; lng?: number }, overrideCity?: string) {
     setLoading(true);
     const activeCoords = overrideCoords ?? coords;
+    const activeCity = overrideCity ?? city;
     const params = new URLSearchParams();
     if (q) params.set('q', q);
-    if (city) params.set('city', city);
+    if (activeCity) params.set('city', activeCity);
     if (genderFocus) params.set('genderFocus', genderFocus);
     if (activeCoords.lat !== undefined && activeCoords.lng !== undefined) {
       params.set('lat', String(activeCoords.lat));
@@ -51,18 +53,102 @@ export default function SearchPage() {
     }
   }
 
-  function handleDetectLocation() {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+  async function reverseCityFromCoords(lat: number, lng: number): Promise<string> {
+    try {
+      const photonResp = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`);
+      if (photonResp.ok) {
+        const data = (await photonResp.json()) as {
+          features?: Array<{ properties?: { city?: string; town?: string; state?: string } }>;
+        };
+        const p = data?.features?.[0]?.properties;
+        const resolved = p?.city || p?.town || p?.state || '';
+        if (resolved) return resolved;
+      }
+    } catch {
+      // Fall through to BigDataCloud reverse geocoder.
+    }
+    try {
+      const bdcResp = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`,
+      );
+      if (bdcResp.ok) {
+        const d = (await bdcResp.json()) as { city?: string; locality?: string; principalSubdivision?: string };
+        return d.city || d.locality || d.principalSubdivision || '';
+      }
+    } catch {
+      // Ignore reverse geocode failure; caller still keeps coordinates.
+    }
+    return '';
+  }
+
+  async function detectNetworkLocation(): Promise<{ lat: number; lng: number; city: string } | null> {
+    try {
+      const resp = await fetch('https://get.geojs.io/v1/ip/geo.json');
+      if (resp.ok) {
+        const d = (await resp.json()) as { latitude?: string; longitude?: string; city?: string; region?: string };
+        const lat = Number(d.latitude);
+        const lng = Number(d.longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          return { lat, lng, city: d.city || d.region || '' };
+        }
+      }
+    } catch {
+      // Try ipwho.is fallback.
+    }
+    try {
+      const resp = await fetch('https://ipwho.is/');
+      if (resp.ok) {
+        const d = (await resp.json()) as { success?: boolean; latitude?: number; longitude?: number; city?: string; region?: string };
+        if (d.success !== false && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
+          return { lat: d.latitude, lng: d.longitude, city: d.city || d.region || '' };
+        }
+      }
+    } catch {
+      // No network geolocation available.
+    }
+    return null;
+  }
+
+  async function handleDetectLocation() {
+    setDetectingLocation(true);
+    try {
+      let c: { lat: number; lng: number } | undefined;
+      let detectedCity = '';
+
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        try {
+          const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 5500,
+              maximumAge: 60000,
+            });
+          });
+          c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          detectedCity = await reverseCityFromCoords(c.lat, c.lng);
+        } catch {
+          c = undefined;
+        }
+      }
+
+      if (!c) {
+        const net = await detectNetworkLocation();
+        if (net) {
+          c = { lat: net.lat, lng: net.lng };
+          detectedCity = net.city;
+        }
+      }
+
+      if (c) {
         setCoords(c);
-        void runSearch(c);
-      },
-      () => {
-        void runSearch();
-      },
-    );
+        if (detectedCity) setCity(detectedCity);
+        await runSearch(c, detectedCity || undefined);
+      } else {
+        await runSearch();
+      }
+    } finally {
+      setDetectingLocation(false);
+    }
   }
 
   function toggleCompare(id: string) {
@@ -117,8 +203,8 @@ export default function SearchPage() {
               <Button size="sm" onClick={() => void runSearch()}>
                 {loading ? 'Searching...' : 'Search'}
               </Button>
-              <Button size="sm" variant="outline" onClick={handleDetectLocation}>
-                Near Me (GPS)
+              <Button size="sm" variant="outline" disabled={detectingLocation} onClick={() => void handleDetectLocation()}>
+                {detectingLocation ? 'Detecting...' : 'Near Me (Location)'}
               </Button>
             </div>
             <div className="flex rounded-lg border border-zinc-200 text-xs">
