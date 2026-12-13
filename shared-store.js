@@ -25,6 +25,9 @@
     'the-groom-room-hsr',
     'my-salon',
     'dev-demo-salon',
+    'aura-luxe',
+    'aura-luxe-salon',
+    'demo-salon',
   ]);
 
   const memoryStorage = {};
@@ -93,7 +96,16 @@
     if (!salon) return true;
     const slug = String(salon.slug || salon.id || '').toLowerCase();
     const name = String(salon.name || '').trim().toLowerCase();
-    return LEGACY_DEMO_SLUGS.has(slug) || name === 'my salon' || !name;
+    const email = String(salon.email || '').trim().toLowerCase();
+    return (
+      Boolean(salon.isDemo) ||
+      LEGACY_DEMO_SLUGS.has(slug) ||
+      name === 'my salon' ||
+      email === 'demo@salon.com' ||
+      email === 'demo@salonbridge.com' ||
+      email === 'owner@salonbridge.com' ||
+      !name
+    );
   }
 
   function purgeLegacyDemoData() {
@@ -130,9 +142,77 @@
       } catch (_) {}
     }
 
-    // Also scrub v2 map just in case
+    // Also migrate any real non-demo v1 salons/customers once, then scrub legacy demo keys
     const v2Salons = safeJsonParse(store.getItem(KEYS.SALONS), {});
     let v2Changed = false;
+
+    try {
+      const legacyDb = safeJsonParse(store.getItem('salonbridge_salons'), {});
+      const legacyCurr = safeJsonParse(store.getItem('salonbridge_current_salon'), null);
+      const legacyCatalog = safeJsonParse(store.getItem('salonbridge_catalog'), []);
+      const legacyStylists = safeJsonParse(store.getItem('salonbridge_stylists'), []);
+
+      const migrateCandidate = (item) => {
+        if (!item || isLegacyDemoSalon(item)) return;
+        const sSlug = String(item.slug || item.id || slugify(item.name)).toLowerCase();
+        if (!sSlug || LEGACY_DEMO_SLUGS.has(sSlug) || v2Salons[sSlug]) return;
+
+        const isCurrentLegacy = legacyCurr && (legacyCurr.slug === sSlug || legacyCurr.id === sSlug);
+        const addr = String(item.address || '').trim();
+        const areaPart = String(item.locationKey || item.area || (addr.split(',')[0] || '')).trim();
+        const cityPart = String(item.city || (addr.split(',').slice(-1)[0] || '') || areaPart).trim();
+
+        v2Salons[sSlug] = {
+          id: sSlug,
+          slug: sSlug,
+          name: item.name,
+          email: String(item.email || '').toLowerCase(),
+          passwordHash: /^[0-9a-f]{16}$/.test(String(item.passwordHash || '')) ? item.passwordHash : '',
+          phone: item.phone || '',
+          ownerName: item.manager || item.ownerName || 'Salon Owner',
+          address: addr || `${areaPart}${cityPart ? ', ' + cityPart : ''}`,
+          city: cityPart || 'Local',
+          area: areaPart || cityPart || 'Central',
+          pincode: item.pincode || '',
+          lat: item.lat ?? null,
+          lng: item.lng ?? null,
+          genderFocus: item.genderKey || item.gender || 'unisex',
+          tagline: item.tagline || 'Hair, grooming & beauty services',
+          badge: 'Verified Partner',
+          status: 'active',
+          rating: item.rating || '5.0',
+          reviewsCount: Number(item.reviews || 0) || 0,
+          qrScanCount: 0,
+          qrVersion: 1,
+          qrGeneratedAt: item.registeredAt || new Date().toISOString(),
+          slotConfig: { openTime: '09:30', closeTime: '21:00', intervalMinutes: 30, maxConcurrent: 2, closedDays: [], blockedSlots: {} },
+          stylists: (Array.isArray(item.stylists) && item.stylists.length ? item.stylists : isCurrentLegacy ? legacyStylists : []).map((st, idx) => ({
+            id: st.id || 'sty_m_' + idx,
+            name: st.name || 'Stylist',
+            role: st.role || 'Stylist',
+            chair: st.chair || `Chair ${idx + 1}`,
+            status: st.status || 'available',
+          })),
+          services: (Array.isArray(item.services) && item.services.length ? item.services : isCurrentLegacy ? legacyCatalog : []).map((svc) => ({
+            id: svc.id || 'svc_m_' + Math.random().toString(36).slice(2, 6),
+            name: svc.name || 'Salon Service',
+            category: ['hair', 'skin', 'grooming', 'spa'].includes(String(svc.category).toLowerCase()) ? String(svc.category).toLowerCase() : 'hair',
+            durationMinutes: parseInt(svc.duration, 10) || 45,
+            durationText: svc.duration || '45 mins',
+            price: Number(svc.price) || 499,
+            desc: svc.desc || 'Salon service',
+            active: svc.active !== false,
+          })),
+          createdAt: item.registeredAt || new Date().toISOString(),
+          updatedAt: Date.now(),
+        };
+        v2Changed = true;
+      };
+
+      Object.values(legacyDb).forEach(migrateCandidate);
+      if (legacyCurr) migrateCandidate(legacyCurr);
+    } catch (_) {}
+
     for (const key of Object.keys(v2Salons)) {
       if (isLegacyDemoSalon(v2Salons[key]) || LEGACY_DEMO_SLUGS.has(key.toLowerCase())) {
         delete v2Salons[key];
@@ -337,9 +417,13 @@
     if (!password) throw new Error('Please enter your account password.');
 
     const map = readSalonsMap();
-    const match = Object.values(map).find(
-      (s) => (s.email || '').toLowerCase() === identifier || (s.phone && s.phone.replace(/[^0-9]/g, '') === identifier.replace(/[^0-9]/g, '') && identifier.replace(/[^0-9]/g, '').length >= 10),
-    );
+    const idDigits = identifier.replace(/[^0-9]/g, '');
+    const match = Object.values(map).find((s) => {
+      if ((s.email || '').toLowerCase() === identifier) return true;
+      const phoneDigits = String(s.phone || '').replace(/[^0-9]/g, '');
+      if (idDigits.length < 10 || phoneDigits.length < 10) return false;
+      return phoneDigits === idDigits || phoneDigits.slice(-10) === idDigits.slice(-10);
+    });
 
     if (!match) {
       throw new Error(`No registered salon found for "${identifier}". Please register your salon first.`);
@@ -1209,6 +1293,175 @@
     return 'https://amitmohite078-bot.github.io/id1/customer/';
   }
 
+  // -------------------------------------------------------------
+  // AUTO-LOCATION DETECTION (GPS + PHOTON/BIGDATACLOUD + IP FALLBACK)
+  // -------------------------------------------------------------
+  async function reverseGeocodeCoords(lat, lng) {
+    // 1. Try Photon (OSM CORS-enabled reverse geocoder)
+    try {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+      const r = await fetch(`https://photon.komoot.io/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`, ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (r.ok) {
+        const data = await r.json();
+        const props = data?.features?.[0]?.properties;
+        if (props) {
+          const city = props.city || props.town || props.county || props.state || '';
+          const area = props.locality || props.district || props.suburb || props.neighbourhood || props.name || city;
+          const street = props.name && props.name !== area && props.name !== city ? props.name : '';
+          const address = [street, area, city, props.postcode].filter((v, i, a) => v && a.indexOf(v) === i).join(', ');
+          if (city || area) {
+            return {
+              lat,
+              lng,
+              city: city || area,
+              area: area || city,
+              street,
+              pincode: props.postcode || '',
+              address: address || `${area}, ${city}`,
+              formattedLocation: [area && area !== city ? area : '', city].filter(Boolean).join(', ') || address,
+              source: 'gps',
+            };
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 2. Fallback: BigDataCloud client reverse geocoder
+    try {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&localityLanguage=en`, ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (r.ok) {
+        const b = await r.json();
+        const city = b.city || b.principalSubdivision || '';
+        const area = (b.locality && b.locality !== city ? b.locality : '') || city;
+        const address = [area && area !== city ? area : '', city, b.principalSubdivision, b.postcode].filter(Boolean).join(', ');
+        if (city || area) {
+          return {
+            lat,
+            lng,
+            city: city || area,
+            area: area || city,
+            street: '',
+            pincode: b.postcode || '',
+            address: address || city,
+            formattedLocation: [area && area !== city ? area : '', city].filter(Boolean).join(', ') || city,
+            source: 'gps',
+          };
+        }
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  async function detectIpLocationFallback() {
+    // 1. GeoJS
+    try {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+      const r = await fetch('https://get.geojs.io/v1/ip/geo.json', ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (r.ok) {
+        const g = await r.json();
+        const city = String(g.city || '').trim();
+        const region = String(g.region || '').trim();
+        const lat = Number(g.latitude);
+        const lng = Number(g.longitude);
+        if (city || region) {
+          return {
+            lat: Number.isFinite(lat) ? lat : null,
+            lng: Number.isFinite(lng) ? lng : null,
+            city: city || region,
+            area: city || region,
+            street: '',
+            pincode: '',
+            address: [city, region].filter(Boolean).join(', '),
+            formattedLocation: [city, region].filter(Boolean).join(', '),
+            source: 'network',
+          };
+        }
+      }
+    } catch (_) {}
+
+    // 2. ipwho.is fallback
+    try {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+      const r = await fetch('https://ipwho.is/', ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (r.ok) {
+        const w = await r.json();
+        if (w.success !== false && (w.city || w.region)) {
+          const city = String(w.city || '').trim();
+          const region = String(w.region || '').trim();
+          return {
+            lat: Number.isFinite(Number(w.latitude)) ? Number(w.latitude) : null,
+            lng: Number.isFinite(Number(w.longitude)) ? Number(w.longitude) : null,
+            city: city || region,
+            area: city || region,
+            street: '',
+            pincode: w.postal || '',
+            address: [city, region].filter(Boolean).join(', '),
+            formattedLocation: [city, region].filter(Boolean).join(', '),
+            source: 'network',
+          };
+        }
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  async function detectCurrentLocation() {
+    const getBrowserPosition = () =>
+      new Promise((resolve) => {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+          resolve(null);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve(null),
+          { enableHighAccuracy: false, timeout: 5500, maximumAge: 300000 },
+        );
+      });
+
+    const coords = await getBrowserPosition();
+    if (coords) {
+      const geo = await reverseGeocodeCoords(coords.lat, coords.lng);
+      if (geo) return geo;
+    }
+
+    const ipLoc = await detectIpLocationFallback();
+    if (ipLoc) {
+      if (coords && (!ipLoc.lat || !ipLoc.lng)) {
+        ipLoc.lat = coords.lat;
+        ipLoc.lng = coords.lng;
+      }
+      return ipLoc;
+    }
+
+    if (coords) {
+      return {
+        lat: coords.lat,
+        lng: coords.lng,
+        city: '',
+        area: '',
+        street: '',
+        pincode: '',
+        address: `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`,
+        formattedLocation: `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`,
+        source: 'coords',
+      };
+    }
+
+    throw new Error('Unable to auto-detect location automatically. Please type your city and area manually.');
+  }
+
   function buildCustomerQrUrl(salon, desk, customBaseUrl) {
     if (!salon || !salon.slug) return '';
     const base = customBaseUrl || resolveCustomerBaseUrl();
@@ -1281,6 +1534,9 @@
     decodeQrSnapshot,
     importQrSalonIfNeeded,
     buildCustomerQrUrl,
+
+    // Location Detection
+    detectCurrentLocation,
 
     // Audit / Stats
     getAuditLogs,
