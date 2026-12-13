@@ -3,12 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SalonBridge — Super Admin Control Plane</title>
-  <meta name="description" content="Super Admin control plane with mandatory 2FA, salon onboarding approvals, commission overrides, and audit logs." />
+  <title>SalonBridge — Platform Control Plane & Salon QR Workflow</title>
+  <meta name="description" content="Internal platform workflow view: monitor every salon login, verify generated QR codes, confirm live menu sync to customer view, and track platform bookings." />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="../shared-store.js"></script>
   <style>
     .glass-pearl {
-      background: rgba(255, 255, 255, 0.82);
+      background: rgba(255, 255, 255, 0.88);
       backdrop-filter: blur(24px);
       -webkit-backdrop-filter: blur(24px);
       border: 1px solid rgba(255, 255, 255, 0.95);
@@ -16,10 +18,10 @@
                   inset 0 1px 2px 0 rgba(255, 255, 255, 0.95);
     }
     .glass-card-subtle {
-      background: rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.72);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(228, 228, 231, 0.85);
       box-shadow: 0 10px 25px -5px rgba(100, 116, 139, 0.08);
     }
     .btn-gloss-noir {
@@ -36,165 +38,396 @@
     }
   </style>
 </head>
-<body class="min-h-screen bg-gradient-to-br from-slate-50 via-zinc-50 to-stone-100/50 text-zinc-900 antialiased font-sans">
+<body class="min-h-screen bg-gradient-to-br from-slate-50 via-zinc-50 to-stone-100/60 text-zinc-900 antialiased font-sans pb-16">
 
-  <!-- Admin Navbar -->
-  <header class="sticky top-0 z-50 border-b border-white/80 bg-white/70 backdrop-blur-2xl">
-    <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+  <!-- Navbar -->
+  <header class="sticky top-0 z-50 border-b border-white/80 bg-white/85 backdrop-blur-2xl">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 gap-3">
       <div class="flex items-center gap-3">
         <a href="../" class="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 text-sm font-bold text-white shadow-md">
           S
         </a>
         <div>
-          <span class="text-lg font-bold tracking-tight text-zinc-900">SalonBridge</span>
+          <span class="text-base sm:text-lg font-bold tracking-tight text-zinc-900">SalonBridge</span>
           <span class="ml-2 rounded-full bg-purple-500/10 px-2.5 py-0.5 text-[10px] font-bold text-purple-700 border border-purple-500/20">
-            Super Admin (Port 3002)
+            Platform Control (For Us)
           </span>
         </div>
       </div>
-      <div class="flex items-center gap-3">
-        <a href="../customer/" class="text-xs font-semibold text-zinc-600 hover:text-zinc-900">← Customer App</a>
-        <a href="../salon/" class="text-xs font-semibold text-zinc-600 hover:text-zinc-900">Partner App →</a>
-        <a href="../" class="rounded-xl border border-zinc-200 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-white">
-          ← Hub
-        </a>
+
+      <div class="flex items-center gap-2 text-xs">
+        <a href="../customer/" class="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50">Customer Page</a>
+        <a href="../salon/" class="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50">Salon Dashboard</a>
+        <a href="../" class="rounded-xl bg-zinc-900 px-3 py-1.5 font-semibold text-white">Hub</a>
       </div>
     </div>
   </header>
 
-  <!-- Admin Control Plane Content -->
-  <main class="mx-auto max-w-6xl px-6 py-8 space-y-8">
+  <main class="mx-auto max-w-6xl px-4 sm:px-6 py-8 space-y-8">
 
-    <!-- 2FA & Security Status Banner -->
-    <div class="glass-pearl rounded-3xl p-6 sm:p-8">
+    <!-- Overview KPI Banner -->
+    <div class="glass-pearl rounded-3xl p-6 sm:p-8 space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div class="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-500/20">
-            🛡️ Mandatory TOTP 2FA Active · IP Allowlist Enforced
-          </div>
-          <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-zinc-900">
-            Super Admin Control Plane
+          <span class="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-500/20">
+            ● Live Sync Monitor · Real Platform State
+          </span>
+          <h1 class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
+            Platform Workflow & Salon QR Monitor
           </h1>
-          <p class="text-xs text-zinc-500">Platform governance, marketplace split oversight, and compliance auditing</p>
+          <p class="text-xs text-zinc-500 mt-1">
+            Inspect every registered salon's auto-generated working QR code, verify live menu sync to customer dashboards, and track real bookings.
+          </p>
         </div>
-
-        <div class="flex items-center gap-2 text-xs">
-          <span class="rounded-xl border border-zinc-200 bg-white/90 px-3 py-2 font-mono text-zinc-700">
-            IP: 192.168.1.1 (Allowed)
-          </span>
-          <span class="rounded-xl bg-zinc-900 text-white px-3 py-2 font-bold">
-            Role: SUPER_ADMIN
-          </span>
-        </div>
+        <button type="button" onclick="renderAdmin()" class="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm">
+          ↻ Refresh Live Data
+        </button>
       </div>
 
-      <!-- Quick Platform KPIs -->
-      <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-zinc-100 pt-6 text-xs">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-zinc-100 pt-6 text-xs">
         <div class="glass-card-subtle rounded-2xl p-4">
-          <span class="text-zinc-400">Total Marketplace GMV:</span>
-          <p class="mt-1 text-2xl font-extrabold text-zinc-900">₹14,92,000</p>
-          <span class="text-[10px] text-emerald-600 font-bold">+28% growth</span>
+          <span class="text-zinc-500 font-medium">Registered Salons:</span>
+          <p id="kpiSalons" class="mt-1 text-2xl font-extrabold text-zinc-900">0</p>
+          <span class="text-[10px] text-emerald-700 font-semibold" id="kpiActiveSalons">0 active · 0 suspended</span>
         </div>
         <div class="glass-card-subtle rounded-2xl p-4">
-          <span class="text-zinc-400">Platform Revenue (10%):</span>
-          <p class="mt-1 text-2xl font-extrabold text-emerald-700">₹1,49,200</p>
-          <span class="text-[10px] text-zinc-500">Razorpay Route fee</span>
+          <span class="text-zinc-500 font-medium">Synced Menu Services:</span>
+          <p id="kpiServices" class="mt-1 text-2xl font-extrabold text-zinc-900">0</p>
+          <span class="text-[10px] text-zinc-400">Live in Customer Page</span>
         </div>
         <div class="glass-card-subtle rounded-2xl p-4">
-          <span class="text-zinc-400">Active Salons:</span>
-          <p class="mt-1 text-2xl font-extrabold text-zinc-900">42</p>
-          <span class="text-[10px] text-amber-600 font-bold">3 pending verification</span>
+          <span class="text-zinc-500 font-medium">Registered Customers:</span>
+          <p id="kpiCustomers" class="mt-1 text-2xl font-extrabold text-zinc-900">0</p>
+          <span class="text-[10px] text-zinc-400">Verified email & location</span>
         </div>
         <div class="glass-card-subtle rounded-2xl p-4">
-          <span class="text-zinc-400">Registered Customers:</span>
-          <p class="mt-1 text-2xl font-extrabold text-zinc-900">3,840</p>
-          <span class="text-[10px] text-zinc-500">0 blocked users</span>
+          <span class="text-zinc-500 font-medium">Total Booking GMV:</span>
+          <p id="kpiGmv" class="mt-1 text-2xl font-extrabold text-emerald-700">₹0</p>
+          <span class="text-[10px] text-zinc-500" id="kpiBookingCount">0 orders placed</span>
         </div>
       </div>
     </div>
 
-    <!-- Section 1: Salon Approval Queue -->
-    <div class="glass-pearl rounded-3xl p-8 sm:p-12 space-y-6">
-      <div class="flex items-center justify-between border-b border-zinc-100 pb-4">
+    <!-- Section 1: Salons Registry + Working QR & Live Menu Inspector -->
+    <div class="glass-pearl rounded-3xl p-6 sm:p-8 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 pb-4">
         <div>
           <span class="rounded-full bg-zinc-900/5 px-3 py-1 text-xs font-bold text-zinc-700">
-            Partner Onboarding
+            Salon Onboarding & QR Pipeline
           </span>
-          <h2 class="mt-2 text-2xl font-bold tracking-tight text-zinc-900">
-            Pending Salon Approvals Queue
+          <h2 class="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">
+            Registered Salons, QR Codes & Live Menus
           </h2>
-          <p class="text-xs text-zinc-500">Review business registration, GSTIN, and assign custom commission rates</p>
+          <p class="text-xs text-zinc-500">
+            Every salon login generates a working QR code and pushes menu changes directly to Customer Page.
+          </p>
         </div>
-        <span id="pendingCount" class="text-xs font-semibold text-zinc-500">0 pending</span>
+        <a href="../salon/" class="btn-gloss-noir rounded-xl px-4 py-2 text-xs font-bold">
+          + Open Salon Login
+        </a>
       </div>
 
-      <div id="pendingList" class="p-8 text-center text-xs text-zinc-500 bg-white/50 rounded-2xl border border-zinc-100">
-        No pending salon registrations. All partner applications have been processed.
-      </div>
+      <div id="salonsRegistryList" class="space-y-3"></div>
     </div>
 
-    <!-- Section 2: Immutable Security Audit Log -->
-    <div class="glass-pearl rounded-3xl p-8 sm:p-12 space-y-4">
-      <div class="flex items-center justify-between border-b border-zinc-100 pb-4">
-        <div>
-          <span class="rounded-full bg-zinc-900/5 px-3 py-1 text-xs font-bold text-zinc-700">
-            Compliance & Security
-          </span>
-          <h2 class="mt-2 text-2xl font-bold tracking-tight text-zinc-900">
-            Immutable Audit Trail
-          </h2>
-          <p class="text-xs text-zinc-500">Append-only record of all administrative overrides, logins, and approvals</p>
-        </div>
+    <!-- Section 2: Cross-Platform Bookings Ledger -->
+    <div class="glass-pearl rounded-3xl p-6 sm:p-8 space-y-5">
+      <div class="border-b border-zinc-100 pb-4">
+        <span class="rounded-full bg-zinc-900/5 px-3 py-1 text-xs font-bold text-zinc-700">
+          Orders Monitor
+        </span>
+        <h2 class="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">
+          All Customer Slot Bookings
+        </h2>
       </div>
 
-      <div class="glass-card-subtle rounded-2xl overflow-hidden">
+      <div class="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
         <table class="w-full text-left text-xs">
-          <thead class="bg-zinc-100/80 border-b border-zinc-200 text-zinc-700">
+          <thead class="bg-zinc-50 border-b border-zinc-200 text-zinc-500 uppercase text-[10px] font-bold">
             <tr>
-              <th class="p-3">Timestamp</th>
-              <th class="p-3">Action</th>
-              <th class="p-3">Target</th>
-              <th class="p-3">Actor</th>
-              <th class="p-3">IP Address</th>
+              <th class="p-3.5">Code</th>
+              <th class="p-3.5">Salon</th>
+              <th class="p-3.5">Customer</th>
+              <th class="p-3.5">Service & Stylist</th>
+              <th class="p-3.5">Date & Slot</th>
+              <th class="p-3.5">Amount</th>
+              <th class="p-3.5">Status</th>
             </tr>
           </thead>
-          <tbody id="auditRows" class="divide-y divide-zinc-100">
-            <tr>
-              <td class="p-3 font-mono text-zinc-500">System Ready</td>
-              <td class="p-3 font-bold text-zinc-900">SECURITY_INITIALIZED</td>
-              <td class="p-3 font-medium">Control Plane Active</td>
-              <td class="p-3">Super Admin System</td>
-              <td class="p-3 font-mono text-zinc-500">127.0.0.1</td>
-            </tr>
-          </tbody>
+          <tbody id="bookingsTableBody" class="divide-y divide-zinc-100"></tbody>
         </table>
       </div>
     </div>
 
+    <!-- Section 3: Workflow Audit Trail -->
+    <div class="glass-pearl rounded-3xl p-6 sm:p-8 space-y-4">
+      <div class="border-b border-zinc-100 pb-4">
+        <span class="rounded-full bg-zinc-900/5 px-3 py-1 text-xs font-bold text-zinc-700">
+          Workflow Activity Log
+        </span>
+        <h2 class="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">
+          Live Audit Trail (Logins, QR Codes, Menu Updates & Bookings)
+        </h2>
+      </div>
+
+      <div class="glass-card-subtle rounded-2xl overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-zinc-100/80 border-b border-zinc-200 text-zinc-700">
+            <tr>
+              <th class="p-3">Time</th>
+              <th class="p-3">Event</th>
+              <th class="p-3">Target</th>
+              <th class="p-3">Actor</th>
+            </tr>
+          </thead>
+          <tbody id="auditRows" class="divide-y divide-zinc-100"></tbody>
+        </table>
+      </div>
+    </div>
   </main>
 
+  <!-- Modal: Inspect Salon Working QR & Live Menu -->
+  <div id="inspectSalonModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4 border border-zinc-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 id="inspectSalonTitle" class="font-bold text-base text-zinc-900">Salon QR & Live Menu</h3>
+          <p id="inspectSalonSub" class="text-[11px] text-zinc-500"></p>
+        </div>
+        <button type="button" onclick="closeInspectModal()" class="text-zinc-400 hover:text-zinc-700 text-lg font-bold">✕</button>
+      </div>
+
+      <div class="flex flex-col items-center gap-3 py-2">
+        <div class="rounded-2xl border-4 border-zinc-900 bg-white p-2.5 shadow-md">
+          <div id="inspectQrContainer" class="h-44 w-44 flex items-center justify-center"></div>
+        </div>
+        <div class="w-full flex items-center gap-2 text-xs">
+          <input id="inspectQrLink" type="text" readonly class="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 font-mono text-[11px]" />
+          <a id="inspectOpenCustomerLink" href="#" target="_blank" class="btn-gloss-noir rounded-xl px-3.5 py-2 font-bold whitespace-nowrap">
+            Open Customer View ↗
+          </a>
+        </div>
+      </div>
+
+      <div class="space-y-2 border-t pt-3">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-zinc-700">Live Synced Menu Items</h4>
+        <div id="inspectMenuList" class="space-y-1.5 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
-    function approveSalon(rowId, name) {
-      document.getElementById(rowId).remove();
-      alert(`✓ ${name} has been approved! Automatic onboarding QR code generated and dispatched.`);
-      
-      const tbody = document.getElementById('auditRows');
-      const tr = document.createElement('tr');
-      const now = new Date().toLocaleTimeString();
-      tr.innerHTML = `
-        <td class="p-3 font-mono text-zinc-500">Just now (${now})</td>
-        <td class="p-3 font-bold text-emerald-700">SALON_APPROVED</td>
-        <td class="p-3 font-medium">${name}</td>
-        <td class="p-3">admin@salonbridge.in</td>
-        <td class="p-3 font-mono text-zinc-500">192.168.1.1</td>
-      `;
-      tbody.prepend(tr);
+    const Store = window.SalonBridgeStore;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    function rejectSalon(rowId) {
-      document.getElementById(rowId).remove();
-      alert('Salon registration rejected.');
+    function renderAdmin() {
+      Store.purgeLegacyDemoData();
+      const salons = Store.listSalons(true);
+      const customers = Store.listCustomers();
+      const logs = Store.getAuditLogs();
+
+      const allBookings = [];
+      salons.forEach((s) => {
+        Store.listBookingsForSalon(s.slug).forEach((b) => allBookings.push(b));
+      });
+      allBookings.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      const activeSalonsCount = salons.filter((s) => s.status !== 'suspended').length;
+      const suspendedCount = salons.length - activeSalonsCount;
+      const totalServicesCount = salons.reduce(
+        (sum, s) => sum + (s.services || []).filter((svc) => svc.active !== false).length,
+        0,
+      );
+      const totalGmv = allBookings
+        .filter((b) => b.status !== 'cancelled' && b.status !== 'no-show')
+        .reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+
+      document.getElementById('kpiSalons').innerText = String(salons.length);
+      document.getElementById('kpiActiveSalons').innerText = `${activeSalonsCount} active · ${suspendedCount} suspended`;
+      document.getElementById('kpiServices').innerText = String(totalServicesCount);
+      document.getElementById('kpiCustomers').innerText = String(customers.length);
+      document.getElementById('kpiGmv').innerText = `₹${totalGmv.toLocaleString('en-IN')}`;
+      document.getElementById('kpiBookingCount').innerText = `${allBookings.length} total bookings`;
+
+      renderSalonsList(salons);
+      renderBookingsTable(allBookings);
+      renderAuditLog(logs);
     }
+
+    function renderSalonsList(salons) {
+      const container = document.getElementById('salonsRegistryList');
+      container.innerHTML = '';
+
+      if (salons.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl border border-zinc-200 bg-white/70 p-8 text-center text-xs text-zinc-500 space-y-2">
+            <p class="font-bold text-zinc-800 text-sm">No Salons Registered Yet</p>
+            <p>When a salon owner signs in or registers in the Salon Dashboard, it will appear here with its live QR code and synced menu.</p>
+          </div>`;
+        return;
+      }
+
+      salons.forEach((s) => {
+        const activeSvcs = (s.services || []).filter((svc) => svc.active !== false).length;
+        const stylistsCount = (s.stylists || []).length;
+        const ordersCount = Store.listBookingsForSalon(s.slug).length;
+        const isSuspended = s.status === 'suspended';
+
+        const card = document.createElement('div');
+        card.className = 'glass-card-subtle rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-bold text-sm text-zinc-900">${escapeHtml(s.name)}</h3>
+              <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${isSuspended ? 'bg-rose-100 text-rose-700' : 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20'}">
+                ${isSuspended ? 'Suspended' : '● Active'}
+              </span>
+              <span class="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-mono text-zinc-600">QR v${s.qrVersion || 1} · ${s.qrScanCount || 0} scans</span>
+            </div>
+            <p class="text-xs text-zinc-600">📍 ${escapeHtml(s.address || `${s.area}, ${s.city}`)}</p>
+            <p class="text-[11px] text-zinc-500 font-mono">
+              ${escapeHtml(s.email)} · ${escapeHtml(s.phone)} · Menu: <strong>${activeSvcs}</strong> services · Stylists: <strong>${stylistsCount}</strong> · Orders: <strong>${ordersCount}</strong>
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="openInspectModal('${s.slug}')" class="btn-gloss-noir rounded-xl px-3.5 py-2 text-xs font-bold">
+              Inspect QR & Live Menu
+            </button>
+            <button type="button" onclick="toggleSuspend('${s.slug}', '${isSuspended ? 'active' : 'suspended'}')" class="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50">
+              ${isSuspended ? 'Activate' : 'Suspend'}
+            </button>
+            <button type="button" onclick="removeSalon('${s.slug}')" class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+              Remove
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function openInspectModal(slug) {
+      const s = Store.getSalonBySlug(slug);
+      if (!s) return;
+      document.getElementById('inspectSalonTitle').innerText = `${s.name} — Working QR & Live Menu`;
+      document.getElementById('inspectSalonSub').innerText = `QR v${s.qrVersion || 1} · Last synced ${new Date(s.updatedAt || Date.now()).toLocaleTimeString()}`;
+
+      const url = Store.buildCustomerQrUrl(s, 'Front Desk Counter');
+      document.getElementById('inspectQrLink').value = url;
+      document.getElementById('inspectOpenCustomerLink').href = url;
+
+      const qrBox = document.getElementById('inspectQrContainer');
+      qrBox.innerHTML = '';
+      if (typeof window.qrcode === 'function') {
+        try {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(url);
+          qr.make();
+          const img = document.createElement('img');
+          img.src = qr.createDataURL(5, 4);
+          img.alt = s.name + ' QR';
+          img.className = 'h-44 w-44 object-contain';
+          qrBox.appendChild(img);
+        } catch (_) {}
+      }
+
+      const menuList = document.getElementById('inspectMenuList');
+      const svcs = (s.services || []).filter((x) => x.active !== false);
+      if (svcs.length === 0) {
+        menuList.innerHTML = '<p class="text-zinc-400 italic">No active services published yet.</p>';
+      } else {
+        menuList.innerHTML = svcs
+          .map(
+            (svc) => `
+            <div class="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2">
+              <div>
+                <span class="font-bold text-zinc-900">${escapeHtml(svc.name)}</span>
+                <span class="ml-2 text-[10px] uppercase text-zinc-500">${escapeHtml(svc.category)} · ${svc.durationMinutes}m</span>
+              </div>
+              <span class="font-bold text-emerald-700">₹${svc.price}</span>
+            </div>`,
+          )
+          .join('');
+      }
+
+      document.getElementById('inspectSalonModal').classList.remove('hidden');
+    }
+
+    function closeInspectModal() {
+      document.getElementById('inspectSalonModal').classList.add('hidden');
+    }
+
+    function toggleSuspend(slug, nextStatus) {
+      Store.setSalonStatus(slug, nextStatus);
+      renderAdmin();
+    }
+
+    function removeSalon(slug) {
+      if (!confirm('Remove this salon from the platform registry?')) return;
+      Store.deleteSalon(slug);
+      renderAdmin();
+    }
+
+    function renderBookingsTable(bookings) {
+      const tbody = document.getElementById('bookingsTableBody');
+      if (bookings.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-zinc-400">No bookings placed yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = bookings
+        .slice(0, 50)
+        .map(
+          (b) => `
+          <tr class="hover:bg-zinc-50">
+            <td class="p-3 font-mono font-bold text-zinc-900">${escapeHtml(b.bookingCode)}</td>
+            <td class="p-3 font-semibold text-zinc-800">${escapeHtml(b.salonName)}</td>
+            <td class="p-3">
+              <div class="font-semibold text-zinc-900">${escapeHtml(b.customerName)}</div>
+              <div class="text-[10px] text-zinc-500">${escapeHtml(b.customerEmail || b.customerPhone)}</div>
+            </td>
+            <td class="p-3">${escapeHtml(b.serviceName)} <span class="text-zinc-400">(${escapeHtml(b.stylistName)})</span></td>
+            <td class="p-3 font-mono text-[11px]">${escapeHtml(b.date)} · ${escapeHtml(b.slotTime)}</td>
+            <td class="p-3 font-bold text-zinc-900">₹${b.price}</td>
+            <td class="p-3 uppercase font-bold text-[10px]">${escapeHtml(b.status)}</td>
+          </tr>`,
+        )
+        .join('');
+    }
+
+    function renderAuditLog(logs) {
+      const tbody = document.getElementById('auditRows');
+      if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="p-5 text-center text-zinc-400">No workflow activity recorded yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = logs
+        .slice(0, 40)
+        .map(
+          (l) => `
+          <tr>
+            <td class="p-3 font-mono text-[11px] text-zinc-500">${new Date(l.timestamp).toLocaleString()}</td>
+            <td class="p-3 font-bold text-zinc-900">${escapeHtml(l.action)}</td>
+            <td class="p-3 font-medium text-zinc-700">${escapeHtml(l.target)}</td>
+            <td class="p-3 font-mono text-[11px] text-zinc-500">${escapeHtml(l.actor)}</td>
+          </tr>`,
+        )
+        .join('');
+    }
+
+    Store.subscribeSync(() => {
+      renderAdmin();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAdmin();
+    });
   </script>
 </body>
 </html>

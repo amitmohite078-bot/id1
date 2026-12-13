@@ -51,10 +51,11 @@ export class AuthRepository {
       id: string;
       userId: string;
       refreshTokenHash: string;
-      userAgent?: string;
-      ipAddress?: string;
+      userAgent: string | null;
+      ipAddress: string | null;
       expiresAt: Date;
       revokedAt: Date | null;
+      createdAt: Date;
     }
   >();
 
@@ -157,7 +158,9 @@ export class AuthRepository {
           id: u.id,
           phone: u.phone,
           email: u.email,
+          googleId: null,
           fullName: u.fullName,
+          avatarUrl: null,
           status: u.status,
           totpEnabled: u.totpEnabled,
           totpSecretEnc: u.totpSecretEnc,
@@ -183,7 +186,9 @@ export class AuthRepository {
       id: u.id,
       phone: u.phone,
       email: u.email,
+      googleId: null,
       fullName: u.fullName,
+      avatarUrl: null,
       status: u.status,
       totpEnabled: u.totpEnabled,
       totpSecretEnc: u.totpSecretEnc,
@@ -216,7 +221,8 @@ export class AuthRepository {
             .values({ userId: user.id, roleId: role.id })
             .onConflictDoNothing();
         }
-        return user!;
+        if (!user) throw new Error('Failed to create user');
+        return user;
       });
     } catch {
       // In-memory fallback
@@ -239,7 +245,9 @@ export class AuthRepository {
       id: newUser.id,
       phone: newUser.phone,
       email: newUser.email,
+      googleId: null,
       fullName: newUser.fullName,
+      avatarUrl: null,
       status: newUser.status,
       totpEnabled: newUser.totpEnabled,
       totpSecretEnc: newUser.totpSecretEnc,

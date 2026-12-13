@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SalonBridge — Customer Salon Directory & Direct Booking</title>
-  <meta name="description" content="Discover top verified salons near you or book directly via salon front-desk QR desk standees." />
+  <title>SalonBridge — Find Salons Near You & Book Slots</title>
+  <meta name="description" content="Log in with your email and location to discover verified salons near you, browse live menus, and book real-time slots." />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../shared-store.js"></script>
   <style>
     .glass-pearl {
       background: rgba(255, 255, 255, 0.90);
@@ -16,7 +17,7 @@
                   inset 0 1px 2px 0 rgba(255, 255, 255, 0.95);
     }
     .glass-subtle {
-      background: rgba(255, 255, 255, 0.80);
+      background: rgba(255, 255, 255, 0.78);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(228, 228, 231, 0.85);
@@ -34,46 +35,43 @@
       transform: translateY(-1px);
       box-shadow: 0 6px 20px 0 rgba(0, 0, 0, 0.35);
     }
-    .btn-gloss-noir:active {
-      transform: scale(0.98);
-    }
-    .category-pill.active {
-      background: #18181b;
-      color: #ffffff;
-      border-color: #18181b;
-    }
+    .btn-gloss-noir:active { transform: scale(0.98); }
   </style>
 </head>
-<body class="min-h-screen bg-gradient-to-br from-slate-50 via-zinc-50 to-stone-100/50 text-zinc-900 antialiased font-sans pb-16">
+<body class="min-h-screen bg-gradient-to-br from-slate-50 via-zinc-50 to-stone-100/60 text-zinc-900 antialiased font-sans pb-16">
 
   <!-- Header -->
   <header class="sticky top-0 z-50 border-b border-white/80 bg-white/85 backdrop-blur-2xl">
-    <div class="mx-auto flex max-w-4xl items-center justify-between px-4 sm:px-6 py-4">
-      <div class="flex items-center gap-3">
-        <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 text-sm font-bold text-white shadow-md">
+    <div class="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6 py-3.5 gap-2">
+      <div class="flex items-center gap-2.5">
+        <a href="../" class="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 text-sm font-bold text-white shadow-md">
           S
-        </div>
+        </a>
         <div>
-          <span class="text-lg font-bold tracking-tight text-zinc-900">SalonBridge</span>
+          <span class="text-base sm:text-lg font-bold tracking-tight text-zinc-900">SalonBridge</span>
           <span id="navHeaderSubtitle" class="ml-2 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-500/20">
-            Digital Rate Card & Booking
+            Customer Portal
           </span>
         </div>
       </div>
-      
+
       <div class="flex items-center gap-2 text-xs">
-        <span id="custUserBadge" class="hidden rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-medium text-zinc-700 text-[11px] truncate max-w-[190px]">
+        <span id="custUserBadge" class="hidden rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-medium text-zinc-700 text-[11px] truncate max-w-[160px]">
           👤 <span id="custBadgeName">User</span>
         </span>
-        <button id="nearbyNavBtn" onclick="showNearbySalonsView()" class="hidden rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm flex items-center gap-1.5 transition-colors">
+        <button type="button" id="nearbyNavBtn" onclick="showNearbySalonsView()" class="hidden rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm flex items-center gap-1">
           <span>📍</span>
           <span class="hidden sm:inline">Nearby Salons</span>
         </button>
-        <a id="callSalonHeaderBtn" href="tel:+919876543210" class="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm flex items-center gap-1.5 transition-colors">
+        <button type="button" id="myBookingsNavBtn" onclick="showMyBookingsView()" class="hidden rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm flex items-center gap-1">
+          <span>📅</span>
+          <span id="myBookingsBtnLabel">My Bookings (0)</span>
+        </button>
+        <a id="callSalonHeaderBtn" href="#" class="hidden rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm flex items-center gap-1">
           <span>📞</span>
-          <span class="hidden sm:inline">Call Salon</span>
+          <span class="hidden sm:inline">Call</span>
         </a>
-        <button id="custLogoutBtn" onclick="logoutCustomer()" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-100 shadow-sm flex items-center gap-1 text-[11px]" title="Sign out of customer account">
+        <button type="button" id="custLogoutBtn" onclick="logoutCustomer()" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-700 hover:bg-rose-100 shadow-sm flex items-center gap-1 text-[11px]">
           <span>🚪</span>
           <span class="hidden sm:inline">Logout</span>
         </button>
@@ -81,792 +79,640 @@
     </div>
   </header>
 
-  <main class="mx-auto max-w-4xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+  <main class="mx-auto max-w-5xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
-    <!-- AUTH GATE: CUSTOMER EMAIL REGISTRATION & LOGIN SCREEN -->
+    <!-- Live Sync Toast -->
+    <div id="liveSyncNotice" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-2.5 text-xs font-semibold text-emerald-900 shadow-sm flex items-center justify-between">
+      <span id="liveSyncNoticeText">✓ Menu updated live by salon</span>
+      <button type="button" onclick="this.parentElement.classList.add('hidden')" class="font-bold text-emerald-700">✕</button>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- PART 1 AUTH GATE: EMAIL & LOCATION LOGIN / REGISTRATION       -->
+    <!-- ============================================================= -->
     <div id="customerAuthGate" class="glass-pearl rounded-3xl p-6 sm:p-10 max-w-lg mx-auto space-y-6 shadow-2xl border border-white/90">
       <div class="text-center space-y-2">
         <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-white font-extrabold text-xl mx-auto shadow-md">
           S
         </div>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-          Customer Portal
+          Customer Login
         </h1>
-        <p class="text-xs text-zinc-500 max-w-sm mx-auto" id="gateNoticeSubtitle">
-          Register with your email address and location to discover and book appointments at verified salons near you.
+        <p class="text-xs text-zinc-500 max-w-sm mx-auto">
+          Sign in with your email and location to view salons near your area, explore live menus, and book your slot.
         </p>
       </div>
 
-      <!-- Scanned QR Standee Alert if present in URL -->
-      <div id="gateQrNotice" class="hidden rounded-2xl border border-emerald-500/30 bg-emerald-50/80 p-3 text-emerald-900 text-xs flex items-center gap-2">
+      <div id="gateQrNotice" class="hidden rounded-2xl border border-emerald-500/30 bg-emerald-50/80 p-3.5 text-emerald-900 text-xs flex items-center gap-2">
         <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px] font-bold">✓</span>
-        <span>Standee QR scanned for <strong id="gateQrSalonName">Salon</strong>. Enter your email to confirm your chair reservation.</span>
+        <span>QR scanned for <strong id="gateQrSalonName">Salon</strong>. Enter your email & location to open their menu and book a slot.</span>
       </div>
 
-      <!-- Tab Switcher -->
-      <div class="flex rounded-2xl bg-zinc-100 p-1 text-xs font-bold">
-        <button id="custTabRegisterBtn" onclick="switchCustAuthTab('register')" class="flex-1 rounded-xl bg-white py-2.5 text-zinc-900 shadow-sm transition-all">
-          Register with Email
+      <div id="custAuthError" class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"></div>
+
+      <form id="custAuthForm" onsubmit="handleCustomerAuth(event)" class="space-y-3.5 text-xs">
+        <div>
+          <label class="block font-semibold text-zinc-700 mb-1">Email Address *</label>
+          <input id="authCustEmail" type="email" required placeholder="e.g. priya@gmail.com"
+            class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="font-semibold text-zinc-700">Your Location (Area / City) *</label>
+            <button type="button" onclick="detectCustomerGps('#authCustLocation')" class="text-[11px] font-bold text-indigo-700 hover:underline">
+              📍 Use Current GPS Location
+            </button>
+          </div>
+          <input id="authCustLocation" type="text" required placeholder="e.g. Indiranagar, Bengaluru"
+            class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-zinc-700 mb-1">Your Name</label>
+            <input id="authCustName" type="text" placeholder="e.g. Priya Sharma"
+              class="w-full rounded-xl border border-zinc-200 bg-white p-3 font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
+          </div>
+          <div>
+            <label class="block font-semibold text-zinc-700 mb-1">Phone / WhatsApp</label>
+            <input id="authCustPhone" type="tel" placeholder="+91 98765 12345"
+              class="w-full rounded-xl border border-zinc-200 bg-white p-3 font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-gloss-noir w-full rounded-xl py-3 text-xs font-bold shadow-md flex items-center justify-center gap-2 mt-2">
+          <span>🚀</span>
+          <span>Continue to Salons Near Me →</span>
         </button>
-        <button id="custTabLoginBtn" onclick="switchCustAuthTab('login')" class="flex-1 rounded-xl py-2.5 text-zinc-500 hover:text-zinc-900 transition-all">
-          Sign In
-        </button>
-      </div>
-
-      <!-- Form 1: Registration Form (Default) -->
-      <form id="custRegisterForm" onsubmit="handleCustomerRegister(event)" class="space-y-3.5 text-xs">
-        <div>
-          <label class="block font-semibold text-zinc-700 mb-1">Your Full Name *</label>
-          <input id="regCustName" type="text" required placeholder="e.g. Priya Sharma"
-            class="w-full rounded-xl border border-zinc-200 bg-white p-3 font-semibold text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
-        </div>
-
-        <div>
-          <label class="block font-semibold text-zinc-700 mb-1">Actual Email Address *</label>
-          <input id="regCustEmail" type="email" required placeholder="e.g. priya.sharma@gmail.com"
-            class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
-        </div>
-
-        <div>
-          <label class="block font-semibold text-zinc-700 mb-1">Phone / WhatsApp Number *</label>
-          <input id="regCustPhone" type="tel" required placeholder="+91 98765 12345"
-            class="w-full rounded-xl border border-zinc-200 bg-white p-3 font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
-        </div>
-
-        <div>
-          <label class="block font-semibold text-zinc-700 mb-1">Your Location / City Area *</label>
-          <input id="regCustLocation" type="text" required placeholder="e.g. Indiranagar, Bengaluru"
-            class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
-        </div>
-
-        <div class="pt-2">
-          <button type="submit" class="btn-gloss-noir w-full rounded-xl py-3 text-xs font-bold shadow-md flex items-center justify-center gap-2">
-            <span>🚀</span>
-            <span>Register & Unlock Salons Near Me →</span>
-          </button>
-        </div>
-
-        <p class="text-[11px] text-zinc-400 text-center pt-1">
-          ✓ Booking confirmations, chair reservations, and OTP passes are sent to your verified email.
-        </p>
-      </form>
-
-      <!-- Form 2: Sign In Form -->
-      <form id="custLoginForm" onsubmit="handleCustomerLogin(event)" class="hidden space-y-4 text-xs">
-        <div>
-          <label class="block font-semibold text-zinc-700 mb-1">Registered Email Address or Phone *</label>
-          <input id="loginCustIdentifier" type="text" required placeholder="priya.sharma@gmail.com or +91 98765 12345"
-            class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900 shadow-sm" />
-        </div>
-
-        <div class="pt-2">
-          <button type="submit" class="btn-gloss-noir w-full rounded-xl py-3 text-xs font-bold shadow-md flex items-center justify-center gap-2">
-            <span>🔐</span>
-            <span>Sign In & Continue →</span>
-          </button>
-        </div>
-
-        <p class="text-[11px] text-zinc-500 text-center">
-          First time on SalonBridge?
-          <button type="button" onclick="switchCustAuthTab('register')" class="text-zinc-900 font-bold underline ml-1">
-            Register with your email
-          </button>
-        </p>
       </form>
     </div>
 
-    <!-- VIEW: NEARBY SALONS (Available after Registration) -->
+    <!-- ============================================================= -->
+    <!-- VIEW 1: SALONS NEARBY LOCATION                                -->
+    <!-- ============================================================= -->
     <div id="nearbySalonsView" class="hidden space-y-6">
-      <div class="glass-pearl rounded-3xl p-6 sm:p-8 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="glass-pearl rounded-3xl p-6 sm:p-8 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-500/20">
-              📍 Salons Near Your Location
+              📍 Location-Matched Directory
             </span>
             <h1 class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-              Salons Near You
+              Salons Near <span id="userLocationBadge" class="underline decoration-emerald-400">Your Location</span>
             </h1>
             <p class="text-xs text-zinc-500 mt-1">
-              Showing verified partner salons near <span id="userLocationBadge" class="font-bold text-zinc-800">Your Location</span>. Select a salon to explore their menu and book a chair.
+              Select a registered salon below to explore their live menu and book an available slot.
             </p>
           </div>
-          <button onclick="editCustomerLocation()" class="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm flex items-center gap-1">
-            ✏️ Change Location
-          </button>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="editCustomerLocation()" class="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 shadow-sm">
+              ✏️ Change Location
+            </button>
+            <button type="button" onclick="detectAndRefreshLocation()" class="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-zinc-50 shadow-sm">
+              📍 Detect GPS
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-zinc-100 text-xs items-center">
+          <input id="salonSearchInput" type="text" oninput="renderNearbySalons()" placeholder="Search salon name or service (e.g. Haircut, Facial)..."
+            class="sm:col-span-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900" />
+          <label class="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 font-semibold text-zinc-700 cursor-pointer">
+            <input id="showAllLocationsToggle" type="checkbox" onchange="renderNearbySalons()" class="rounded text-zinc-900" />
+            <span>Also show salons in other cities</span>
+          </label>
         </div>
       </div>
 
-      <!-- Dynamic Cards Container -->
-      <div id="nearbySalonsContainer" class="space-y-4">
-        <!-- Injected dynamically -->
-      </div>
+      <div id="nearbySalonsContainer" class="space-y-4"></div>
     </div>
 
-    <!-- SINGLE SALON DETAIL & DIRECT BOOKING VIEW -->
+    <!-- ============================================================= -->
+    <!-- VIEW 2: SELECTED SALON DETAIL, LIVE MENU & SLOT BOOKING       -->
+    <!-- ============================================================= -->
     <div id="salonDetailView" class="hidden space-y-6">
-
-      <!-- Navigation Row -->
-      <div id="backToNearbyNav" class="hidden flex items-center justify-between text-xs">
-        <button onclick="showNearbySalonsView()" class="rounded-xl border border-zinc-200 bg-white px-3.5 py-2 font-semibold text-zinc-700 hover:bg-zinc-100 shadow-sm flex items-center gap-1.5 transition-colors">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <button type="button" onclick="showNearbySalonsView()" class="rounded-xl border border-zinc-200 bg-white px-3.5 py-2 font-semibold text-zinc-700 hover:bg-zinc-100 shadow-sm flex items-center gap-1.5">
           <span>←</span>
-          <span>View Salons Near Me</span>
+          <span>Salons Near Me</span>
         </button>
-        <span class="text-zinc-500">Select any service below to lock your chair</span>
+        <span class="text-zinc-500">Select services & book your time slot</span>
       </div>
 
-      <!-- Standee QR Scanned Notice Banner (Shown when scanned from Standee QR) -->
-      <div id="qrBanner" class="hidden rounded-2xl border border-emerald-500/20 bg-emerald-50/80 p-3.5 sm:p-4 text-emerald-900 text-xs flex items-center justify-between gap-3 shadow-sm">
+      <div id="qrBanner" class="hidden rounded-2xl border border-emerald-500/25 bg-emerald-50/85 p-3.5 text-emerald-900 text-xs flex items-center justify-between gap-3 shadow-sm">
         <div class="flex items-center gap-2">
-          <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white font-bold text-xs">✓</span>
+          <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white font-bold text-xs">✓</span>
           <span>
-            <strong>Front Desk Standee Scanned:</strong> You are viewing live pricing & chair allocation for <span id="deskNameBadge" class="font-bold underline">Front Desk Counter</span>.
+            <strong>Salon QR Scanned:</strong> Viewing live menu & open slots for <span id="deskNameBadge" class="font-bold underline">Front Desk Counter</span>.
           </span>
         </div>
         <span class="text-[11px] font-bold text-emerald-800 bg-white/80 px-2.5 py-1 rounded-lg border border-emerald-200">
-          ⚡ Priority Pass Active
+          Direct Booking
         </span>
       </div>
 
-      <!-- Salon Profile Showcase -->
+      <!-- Salon Header Showcase -->
       <div class="glass-pearl rounded-3xl p-6 sm:p-8 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <span class="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-500/20">
-                ● Open Now (09:30 AM – 09:00 PM)
+                ● Live Hours: <span id="salonHoursBadge">09:30 AM – 09:00 PM</span>
               </span>
               <span class="rounded-full bg-zinc-900/5 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700" id="salonBadge">
-                Verified Salon Partner
+                Verified Salon
               </span>
             </div>
-            <h1 id="salonName" class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
-              Salon Services
-            </h1>
-            <p id="salonAddress" class="text-xs text-zinc-500 mt-1">
-              📍 Registered Partner Salon
-            </p>
+            <h1 id="salonName" class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">Salon</h1>
+            <p id="salonAddress" class="text-xs text-zinc-500 mt-1"></p>
+            <p id="salonTagline" class="text-xs text-zinc-600 mt-2"></p>
           </div>
 
-          <div class="flex flex-col items-end">
+          <div class="text-right">
             <div class="flex items-center gap-1 rounded-2xl bg-zinc-900 px-3 py-1.5 text-white shadow-sm">
               <span class="text-amber-400 font-bold text-sm">★</span>
               <span id="salonRating" class="text-xs font-bold">5.0</span>
-              <span class="text-[10px] text-zinc-400" id="salonReviewsCount">(Verified)</span>
             </div>
-            <span class="mt-1 text-[11px] font-semibold text-emerald-600">✓ 100% Verified Services</span>
-          </div>
-        </div>
-
-        <!-- Live Chair & Queue Status Ribbon -->
-        <div class="rounded-2xl border border-zinc-200/90 bg-white/70 p-3.5 text-xs text-zinc-700 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <span class="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span id="liveQueueNotice"><strong>Live Queue:</strong> Real-time desk queue active</span>
-          </div>
-          <div class="flex items-center gap-2 font-medium text-emerald-700" id="salonStylistCount">
-            <span>Stylists Active on Floor</span>
-          </div>
-        </div>
-
-        <!-- Salon Amenities -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-zinc-100 text-xs text-zinc-600">
-          <div class="flex items-center gap-1.5 p-2 rounded-xl bg-white/60">
-            <span>⚡</span>
-            <span>Zero Wait Time</span>
-          </div>
-          <div class="flex items-center gap-1.5 p-2 rounded-xl bg-white/60">
-            <span>🧴</span>
-            <span>Professional Brands</span>
-          </div>
-          <div class="flex items-center gap-1.5 p-2 rounded-xl bg-white/60">
-            <span>☕</span>
-            <span>Complimentary Beverages</span>
-          </div>
-          <div class="flex items-center gap-1.5 p-2 rounded-xl bg-white/60">
-            <span>💬</span>
-            <span>WhatsApp Pass</span>
+            <span id="salonStylistCount" class="mt-1.5 text-[11px] font-semibold text-emerald-700 block"></span>
           </div>
         </div>
       </div>
 
-      <!-- Category Filter Bar (No comparison) -->
-      <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-        <button onclick="filterCategory('all', this)" class="category-pill active whitespace-nowrap rounded-xl border border-zinc-200 bg-white/80 px-4 py-2 font-bold text-zinc-800 shadow-sm transition-all">
-          All Services
-        </button>
-        <button onclick="filterCategory('hair', this)" class="category-pill whitespace-nowrap rounded-xl border border-zinc-200 bg-white/80 px-4 py-2 font-semibold text-zinc-700 hover:bg-white shadow-sm transition-all">
-          💇 Hair Styling & Color
-        </button>
-        <button onclick="filterCategory('skin', this)" class="category-pill whitespace-nowrap rounded-xl border border-zinc-200 bg-white/80 px-4 py-2 font-semibold text-zinc-700 hover:bg-white shadow-sm transition-all">
-          ✨ Facial & Skin
-        </button>
-        <button onclick="filterCategory('grooming', this)" class="category-pill whitespace-nowrap rounded-xl border border-zinc-200 bg-white/80 px-4 py-2 font-semibold text-zinc-700 hover:bg-white shadow-sm transition-all">
-          💈 Grooming & Beard
-        </button>
-        <button onclick="filterCategory('spa', this)" class="category-pill whitespace-nowrap rounded-xl border border-zinc-200 bg-white/80 px-4 py-2 font-semibold text-zinc-700 hover:bg-white shadow-sm transition-all">
-          💆 Massage & Spa
-        </button>
-      </div>
+      <!-- Category Pills -->
+      <div id="detailCategoryTabs" class="flex items-center gap-2 overflow-x-auto pb-1 text-xs"></div>
 
-      <!-- Services & Rates List -->
-      <div id="servicesContainer" class="space-y-3">
-        <!-- Rendered dynamically -->
-      </div>
+      <!-- Live Menu Services List -->
+      <div id="servicesContainer" class="space-y-3"></div>
 
-      <!-- Interactive Slot Locking & Booking Drawer -->
+      <!-- Slot Booking Drawer / Panel -->
       <div id="bookingDrawer" class="hidden glass-pearl rounded-3xl p-6 sm:p-8 border-2 border-zinc-900 space-y-6 shadow-2xl">
         <div class="flex items-center justify-between border-b border-zinc-200 pb-4">
           <div>
             <span class="rounded-full bg-zinc-900 px-3 py-1 text-[11px] font-bold text-white uppercase tracking-wider">
-              Direct Desk Booking
+              Slot Reservation
             </span>
-            <h3 id="drawerServiceName" class="mt-2 text-xl font-extrabold text-zinc-900">Haircut & Styling</h3>
-            <p id="drawerDurationPrice" class="text-xs text-zinc-500">45 mins · ₹799 (Inclusive of all taxes)</p>
+            <h3 id="drawerServiceName" class="mt-2 text-xl font-extrabold text-zinc-900">Service</h3>
+            <p id="drawerDurationPrice" class="text-xs text-zinc-500"></p>
           </div>
-          <div class="text-right">
-            <span class="text-[11px] font-semibold text-zinc-400">Lock TTL:</span>
-            <p id="drawerTimer" class="font-mono text-xl font-bold text-emerald-600">07:00</p>
-          </div>
+          <button type="button" onclick="closeDrawer()" class="rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-100">
+            ✕ Close
+          </button>
         </div>
 
-        <!-- Mode Selector: Walk-In Now vs Scheduled Slot -->
+        <!-- Mode Selector -->
         <div class="flex rounded-2xl bg-zinc-100 p-1 text-xs">
-          <button type="button" id="modeWalkinBtn" onclick="setBookingMode('walkin')" class="flex-1 rounded-xl bg-white py-2 font-bold text-zinc-900 shadow-sm transition-all">
-            ⚡ I'm at the Salon Now (Walk-In Queue)
+          <button type="button" id="modeScheduledBtn" onclick="setBookingMode('scheduled')" class="flex-1 rounded-xl bg-white py-2.5 font-bold text-zinc-900 shadow-sm transition-all">
+            📅 Book a Time Slot
           </button>
-          <button type="button" id="modeScheduledBtn" onclick="setBookingMode('scheduled')" class="flex-1 rounded-xl py-2 font-semibold text-zinc-600 hover:text-zinc-900 transition-all">
-            📅 Book for Later Today
+          <button type="button" id="modeWalkinBtn" onclick="setBookingMode('walkin')" class="flex-1 rounded-xl py-2.5 font-semibold text-zinc-600 hover:text-zinc-900 transition-all">
+            ⚡ Walk-In Now (Counter Queue)
           </button>
         </div>
 
         <div class="grid gap-6 md:grid-cols-2">
-          <!-- Step 1: Stylist & Slot Selection -->
+          <!-- Left: Date, Stylist & Real Slots -->
           <div class="space-y-4">
-            <div>
-              <label class="block text-xs font-bold text-zinc-800 mb-1.5">Choose Stylist / Specialist:</label>
-              <select id="stylistSelect" class="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900">
-                <!-- Dynamically populated based on current salon -->
-              </select>
-            </div>
-
-            <!-- Future Slot Options -->
-            <div id="slotPickerContainer">
-              <label class="block text-xs font-bold text-zinc-800 mb-1.5">Select Appointment Time:</label>
-              <div class="grid grid-cols-3 gap-2">
-                <button type="button" onclick="chooseSlot(this, '10:30 AM')" class="slot-choice rounded-xl bg-zinc-900 text-white p-2.5 text-xs font-bold shadow-md">10:30 AM</button>
-                <button type="button" onclick="chooseSlot(this, '11:45 AM')" class="slot-choice rounded-xl bg-white border border-zinc-200 p-2.5 text-xs font-semibold hover:bg-zinc-100">11:45 AM</button>
-                <button type="button" onclick="chooseSlot(this, '01:30 PM')" class="slot-choice rounded-xl bg-white border border-zinc-200 p-2.5 text-xs font-semibold hover:bg-zinc-100">01:30 PM</button>
-                <button type="button" onclick="chooseSlot(this, '03:00 PM')" class="slot-choice rounded-xl bg-white border border-zinc-200 p-2.5 text-xs font-semibold hover:bg-zinc-100">03:00 PM</button>
-                <button type="button" onclick="chooseSlot(this, '04:30 PM')" class="slot-choice rounded-xl bg-white border border-zinc-200 p-2.5 text-xs font-semibold hover:bg-zinc-100">04:30 PM</button>
-                <button type="button" onclick="chooseSlot(this, '06:00 PM')" class="slot-choice rounded-xl bg-white border border-zinc-200 p-2.5 text-xs font-semibold hover:bg-zinc-100">06:00 PM</button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div id="slotDateWrap">
+                <label class="block font-bold text-zinc-800 mb-1">Choose Date:</label>
+                <input id="bookingDateInput" type="date" onchange="renderCustomerSlots()"
+                  class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 font-semibold text-zinc-900" />
+              </div>
+              <div>
+                <label class="block font-bold text-zinc-800 mb-1">Choose Stylist:</label>
+                <select id="stylistSelect" onchange="renderCustomerSlots()"
+                  class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 font-semibold text-zinc-800"></select>
               </div>
             </div>
 
-            <!-- Walk-in Notice -->
-            <div id="walkinNotice" class="rounded-xl border border-emerald-500/30 bg-emerald-50/70 p-3 text-xs text-emerald-800 space-y-1">
-              <p class="font-bold">✓ Walk-In Desk Mode Active:</p>
-              <p>Your chair will be called as soon as the next stylist is ready (~12 mins). Stay in the reception lounge.</p>
+            <div id="slotPickerContainer" class="space-y-2">
+              <label class="block text-xs font-bold text-zinc-800">Available Slots:</label>
+              <div id="customerSlotsGrid" class="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div id="walkinNotice" class="hidden rounded-xl border border-emerald-500/30 bg-emerald-50/75 p-3.5 text-xs text-emerald-900 space-y-1">
+              <p class="font-bold">⚡ Immediate Walk-In Check-In</p>
+              <p>You will be placed at the top of the front-desk queue immediately.</p>
             </div>
           </div>
 
-          <!-- Step 2: Customer Details & Confirmation -->
+          <!-- Right: Customer Contact & Confirmation -->
           <div class="glass-subtle rounded-2xl p-5 space-y-3.5 flex flex-col justify-between">
-            <div class="space-y-3">
-              <h4 class="font-bold text-xs uppercase tracking-wider text-zinc-900">Your Booking Details</h4>
+            <div class="space-y-3 text-xs">
+              <h4 class="font-bold uppercase tracking-wider text-zinc-900">Your Details</h4>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Your Full Name:</label>
-                <input id="custName" type="text" placeholder="Enter your full name" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800" />
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Full Name *</label>
+                <input id="custName" type="text" placeholder="Your full name" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 font-semibold text-zinc-800" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">WhatsApp Mobile (For instant pass & OTP):</label>
-                <input id="custPhone" type="tel" placeholder="+91 98765 00000" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-mono font-semibold text-zinc-800" />
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Phone / WhatsApp *</label>
+                <input id="custPhone" type="tel" placeholder="+91 98765 00000" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 font-mono font-semibold text-zinc-800" />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Payment Preference:</label>
-                <select id="paymentPref" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-800">
-                  <option value="desk">Pay at Salon Desk (Cash / UPI after service)</option>
-                  <option value="prepaid">Instant Prepaid (Zero waiting at billing desk)</option>
+                <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Payment Mode:</label>
+                <select id="paymentPref" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 font-semibold text-zinc-800">
+                  <option value="Pay at Salon Desk">Pay at Salon Desk (UPI / Cash)</option>
+                  <option value="Pay Online (Prepaid)">Pay Online (UPI / Card)</option>
                 </select>
               </div>
             </div>
 
-            <div class="pt-2 border-t border-zinc-200 space-y-2">
+            <div class="pt-3 border-t border-zinc-200 space-y-2.5">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-zinc-500">Selected Time:</span>
+                <span id="summarySlotLabel" class="font-bold text-indigo-700">Select a slot</span>
+              </div>
               <div class="flex justify-between items-center text-xs">
                 <span class="text-zinc-500">Total Payable:</span>
-                <span id="drawerTotal" class="text-base font-extrabold text-zinc-900">₹799</span>
+                <span id="drawerTotal" class="text-lg font-extrabold text-zinc-900">₹0</span>
               </div>
-              <div class="flex gap-2">
-                <button onclick="confirmBooking()" class="btn-gloss-noir flex-1 rounded-xl py-2.5 text-xs font-bold">
-                  Confirm & Lock Seat →
-                </button>
-                <button onclick="closeDrawer()" class="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100">
-                  Cancel
-                </button>
-              </div>
+              <button type="button" onclick="confirmBooking()" class="btn-gloss-noir w-full rounded-xl py-2.5 text-xs font-bold">
+                Confirm & Book Slot →
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Booking Confirmation Success Banner -->
+      <!-- Booking Success Banner -->
       <div id="successBanner" class="hidden glass-pearl rounded-3xl p-8 border-2 border-emerald-500 text-center space-y-4 shadow-2xl">
         <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 text-2xl font-bold shadow-sm">
           ✓
         </div>
         <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-500/20">
-          Appointment Confirmed & Reserved
+          Booking Sent to Salon Dashboard
         </span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-zinc-900">Slot Locked Successfully!</h2>
-        <div class="max-w-md mx-auto rounded-2xl bg-white/80 p-5 border border-zinc-200/80 text-left space-y-2 text-xs shadow-sm">
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-zinc-900">Your Slot Is Booked!</h2>
+        <div class="max-w-md mx-auto rounded-2xl bg-white/85 p-5 border border-zinc-200 text-left space-y-2 text-xs shadow-sm">
           <div class="flex justify-between border-b pb-2">
-            <span class="text-zinc-500">Booking Reference:</span>
-            <span class="font-mono font-bold text-zinc-900">#SB-98421</span>
+            <span class="text-zinc-500">Booking Code:</span>
+            <span id="confCode" class="font-mono font-bold text-zinc-900">-</span>
           </div>
           <div class="flex justify-between border-b pb-2">
             <span class="text-zinc-500">Salon:</span>
-            <span class="font-bold text-zinc-900" id="confSalon">-</span>
+            <span id="confSalon" class="font-bold text-zinc-900">-</span>
           </div>
           <div class="flex justify-between border-b pb-2">
             <span class="text-zinc-500">Service:</span>
-            <span class="font-bold text-zinc-900" id="confService">-</span>
+            <span id="confService" class="font-bold text-zinc-900">-</span>
           </div>
           <div class="flex justify-between border-b pb-2">
-            <span class="text-zinc-500">Stylist & Slot:</span>
-            <span class="font-bold text-emerald-700" id="confSlot">-</span>
+            <span class="text-zinc-500">Date, Slot & Stylist:</span>
+            <span id="confSlot" class="font-bold text-emerald-700">-</span>
           </div>
           <div class="flex justify-between">
             <span class="text-zinc-500">Total:</span>
-            <span class="font-extrabold text-zinc-900" id="confTotal">₹0</span>
+            <span id="confTotal" class="font-extrabold text-zinc-900">₹0</span>
           </div>
         </div>
 
-        <div class="max-w-md mx-auto pt-2 space-y-2">
-          <a id="waDirectBtn" href="#" target="_blank" class="w-full rounded-xl bg-emerald-600 px-5 py-3 text-xs font-bold text-white shadow-md hover:bg-emerald-700 flex items-center justify-center gap-2">
-            <span>💬</span> Open WhatsApp Pass with Salon Desk
+        <div class="max-w-md mx-auto pt-2 flex flex-col sm:flex-row gap-2">
+          <a id="waDirectBtn" href="#" target="_blank" class="flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-md hover:bg-emerald-700 flex items-center justify-center gap-1.5">
+            <span>💬</span> WhatsApp Salon
           </a>
-          <button onclick="resetBookingSelection()" class="w-full rounded-xl border border-zinc-200 bg-white px-5 py-2.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-100">
-            + Book Another Service
+          <button type="button" onclick="showMyBookingsView()" class="flex-1 btn-gloss-noir rounded-xl px-4 py-3 text-xs font-bold">
+            View My Bookings →
+          </button>
+          <button type="button" onclick="resetBookingSelection()" class="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-50">
+            Book Another
           </button>
         </div>
       </div>
+    </div>
 
+    <!-- ============================================================= -->
+    <!-- VIEW 3: CUSTOMER MY BOOKINGS                                  -->
+    <!-- ============================================================= -->
+    <div id="myBookingsView" class="hidden space-y-6">
+      <div class="glass-pearl rounded-3xl p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-extrabold tracking-tight text-zinc-900">My Booked Slots & Orders</h1>
+          <p class="text-xs text-zinc-500 mt-1">Status updates in real time as your salon confirms and starts your service.</p>
+        </div>
+        <button type="button" onclick="showNearbySalonsView()" class="btn-gloss-noir rounded-xl px-4 py-2 text-xs font-bold">
+          + Book New Appointment
+        </button>
+      </div>
+
+      <div id="myBookingsContainer" class="space-y-3"></div>
     </div>
 
   </main>
 
   <script>
-    // -------------------------------------------------------------
-    // SALON STORAGE & CACHE PURGE
-    // -------------------------------------------------------------
-    function cleanStaleDemoSalons() {
-      try {
-        const stored = localStorage.getItem('salonbridge_salons');
-        if (stored) {
-          const db = JSON.parse(stored);
-          const staleKeys = ['glow-studio-indiranagar', 'curl-dye-koramangala', 'the-groom-room-hsr', 'my-salon'];
-          let changed = false;
-          staleKeys.forEach(k => {
-            if (db[k]) {
-              delete db[k];
-              changed = true;
-            }
-          });
-          for (const key of Object.keys(db)) {
-            if (key === 'my-salon' || db[key]?.name === 'My Salon' || db[key]?.slug === 'my-salon') {
-              delete db[key];
-              changed = true;
-            }
-          }
-          if (changed) {
-            localStorage.setItem('salonbridge_salons', JSON.stringify(db));
-          }
-        }
-        const curr = localStorage.getItem('salonbridge_current_salon');
-        if (curr) {
-          const parsed = JSON.parse(curr);
-          if (!parsed || parsed.slug === 'my-salon' || parsed.name === 'My Salon') {
-            localStorage.removeItem('salonbridge_current_salon');
-          }
-        }
-      } catch (e) {}
-    }
-
-    function getSalonDatabase() {
-      cleanStaleDemoSalons();
-      try {
-        const stored = localStorage.getItem('salonbridge_salons');
-        return stored ? JSON.parse(stored) : {};
-      } catch (e) {
-        return {};
-      }
-    }
-
-    function getStoredCurrentSalon() {
-      try {
-        const s = localStorage.getItem('salonbridge_current_salon');
-        if (!s) return null;
-        const parsed = JSON.parse(s);
-        if (!parsed || parsed.slug === 'my-salon' || parsed.name === 'My Salon') return null;
-        return parsed;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function getStoredCatalog() {
-      try {
-        const s = localStorage.getItem('salonbridge_catalog');
-        return s ? JSON.parse(s) : [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    function getStoredStylists() {
-      try {
-        const s = localStorage.getItem('salonbridge_stylists');
-        return s ? JSON.parse(s) : [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    let SALON_DATABASE = getSalonDatabase();
-    let currentSalon = null;
-    let currentCategory = 'all';
+    const Store = window.SalonBridgeStore;
+    let currentView = 'auth'; // auth | nearby | detail | bookings
+    let currentSalonSlug = null;
+    let currentFromQr = false;
     let currentDesk = 'Front Desk Counter';
-    let bookingMode = 'walkin';
-    let selectedSlotTime = 'Immediate Walk-in';
+    let currentCategory = 'all';
     let activeService = null;
-    let lockTimerInterval = null;
+    let bookingMode = 'scheduled';
+    let selectedSlotKey = '';
+    let selectedSlotLabel = '';
+    let pendingCustomerCoords = { lat: null, lng: null };
 
-    // -------------------------------------------------------------
-    // CUSTOMER AUTHENTICATION & LOGIN GATE
-    // -------------------------------------------------------------
-    function getStoredCustomer() {
-      try {
-        const s = localStorage.getItem('salonbridge_customer_user');
-        return s ? JSON.parse(s) : null;
-      } catch (e) {
-        return null;
-      }
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    function switchCustAuthTab(tab) {
-      const regForm = document.getElementById('custRegisterForm');
-      const loginForm = document.getElementById('custLoginForm');
-      const regBtn = document.getElementById('custTabRegisterBtn');
-      const loginBtn = document.getElementById('custTabLoginBtn');
+    function showToast(msg) {
+      const el = document.getElementById('liveSyncNotice');
+      const txt = document.getElementById('liveSyncNoticeText');
+      if (!el || !txt) return;
+      txt.innerText = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__custToastTimer);
+      window.__custToastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
+    }
 
-      if (tab === 'login') {
-        regForm.classList.add('hidden');
-        loginForm.classList.remove('hidden');
-        loginBtn.className = 'flex-1 rounded-xl bg-white py-2.5 text-zinc-900 shadow-sm transition-all';
-        regBtn.className = 'flex-1 rounded-xl py-2.5 text-zinc-500 hover:text-zinc-900 transition-all';
+    function showAuthError(msg) {
+      const el = document.getElementById('custAuthError');
+      if (!el) return;
+      if (!msg) {
+        el.classList.add('hidden');
+        el.innerText = '';
       } else {
-        loginForm.classList.add('hidden');
-        regForm.classList.remove('hidden');
-        regBtn.className = 'flex-1 rounded-xl bg-white py-2.5 text-zinc-900 shadow-sm transition-all';
-        loginBtn.className = 'flex-1 rounded-xl py-2.5 text-zinc-500 hover:text-zinc-900 transition-all';
+        el.innerText = msg;
+        el.classList.remove('hidden');
       }
     }
 
-    function handleCustomerRegister(event) {
-      if (event) event.preventDefault();
-
-      const name = (document.getElementById('regCustName').value || '').trim();
-      const email = (document.getElementById('regCustEmail').value || '').trim().toLowerCase();
-      const phone = (document.getElementById('regCustPhone').value || '').trim();
-      const location = (document.getElementById('regCustLocation').value || '').trim();
-
-      if (!name) {
-        alert('Please enter your full name.');
-        document.getElementById('regCustName').focus();
+    async function detectCustomerGps(targetSelector) {
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported in this browser.');
         return;
       }
-
-      if (!email || !email.includes('@') || !email.includes('.')) {
-        alert('Please enter your actual email address (e.g. name@domain.com).');
-        document.getElementById('regCustEmail').focus();
-        return;
-      }
-
-      const cleanPhone = phone.replace(/[^0-9]/g, '');
-      if (cleanPhone.length < 10) {
-        alert('Please enter a valid 10-digit mobile number.');
-        document.getElementById('regCustPhone').focus();
-        return;
-      }
-
-      if (!location) {
-        alert('Please enter your neighborhood / city location.');
-        document.getElementById('regCustLocation').focus();
-        return;
-      }
-
-      const customerUser = {
-        name: name,
-        email: email,
-        phone: phone,
-        location: location,
-        registeredAt: new Date().toISOString()
-      };
-
-      // Save customer session
-      localStorage.setItem('salonbridge_customer_user', JSON.stringify(customerUser));
-
-      // Append to registry
-      try {
-        const reg = JSON.parse(localStorage.getItem('salonbridge_registered_customers') || '[]');
-        reg.push(customerUser);
-        localStorage.setItem('salonbridge_registered_customers', JSON.stringify(reg));
-      } catch (e) {}
-
-      alert(`✓ Welcome, ${name}!\n\nYour account has been registered with ${email}. You can now see and book salons near you.`);
-
-      checkCustomerAuthAndRoute();
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          pendingCustomerCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          try {
+            const resp = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`,
+            );
+            if (resp.ok) {
+              const data = await resp.json();
+              const a = data.address || {};
+              const area = a.suburb || a.neighbourhood || a.city_district || '';
+              const city = a.city || a.town || a.state_district || a.state || '';
+              const formatted = [area, city].filter(Boolean).join(', ') || data.display_name || '';
+              if (formatted && targetSelector && document.querySelector(targetSelector)) {
+                document.querySelector(targetSelector).value = formatted;
+              }
+              return formatted;
+            }
+          } catch (_) {}
+          showToast('✓ GPS coordinates captured.');
+        },
+        () => alert('Location permission denied. Please enter your city or neighborhood manually.'),
+      );
     }
 
-    function handleCustomerLogin(event) {
-      if (event) event.preventDefault();
+    async function detectAndRefreshLocation() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          pendingCustomerCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          let label = '';
+          try {
+            const resp = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`,
+            );
+            if (resp.ok) {
+              const data = await resp.json();
+              const a = data.address || {};
+              label = [a.suburb || a.neighbourhood, a.city || a.town || a.state_district].filter(Boolean).join(', ');
+            }
+          } catch (_) {}
+          Store.updateCustomerLocation(label || undefined, pos.coords.latitude, pos.coords.longitude);
+          renderNearbySalons();
+          showToast('✓ Updated your location via GPS.');
+        },
+        () => alert('Could not detect GPS. Use "Change Location" to type your neighborhood or city.'),
+      );
+    }
 
-      const input = (document.getElementById('loginCustIdentifier').value || '').trim().toLowerCase();
-      if (!input) {
-        alert('Please enter your registered email address or phone number.');
-        document.getElementById('loginCustIdentifier').focus();
-        return;
-      }
-
-      const current = getStoredCustomer();
-      if (current && (current.email.toLowerCase() === input || current.phone.replace(/[^0-9]/g, '').includes(input.replace(/[^0-9]/g, '')))) {
-        alert(`✓ Welcome back, ${current.name}!`);
-        checkCustomerAuthAndRoute();
-        return;
-      }
-
-      let found = null;
+    function handleCustomerAuth(e) {
+      if (e) e.preventDefault();
+      showAuthError('');
       try {
-        const reg = JSON.parse(localStorage.getItem('salonbridge_registered_customers') || '[]');
-        found = reg.find(c => c.email.toLowerCase() === input || c.phone.replace(/[^0-9]/g, '').includes(input.replace(/[^0-9]/g, '')));
-      } catch (e) {}
-
-      if (found) {
-        localStorage.setItem('salonbridge_customer_user', JSON.stringify(found));
-        alert(`✓ Welcome back, ${found.name}!`);
+        const cust = Store.registerOrLoginCustomer({
+          email: document.getElementById('authCustEmail').value,
+          location: document.getElementById('authCustLocation').value,
+          name: document.getElementById('authCustName').value,
+          phone: document.getElementById('authCustPhone').value,
+          lat: pendingCustomerCoords.lat,
+          lng: pendingCustomerCoords.lng,
+        });
+        showToast(`✓ Welcome, ${cust.name}! Showing salons near ${cust.location}.`);
         checkCustomerAuthAndRoute();
-      } else {
-        const registerNow = confirm(`No registered customer found for "${input}".\n\nWould you like to register with your email now?`);
-        if (registerNow) {
-          switchCustAuthTab('register');
-          if (input.includes('@')) {
-            document.getElementById('regCustEmail').value = input;
-          } else {
-            document.getElementById('regCustPhone').value = input;
-          }
-          document.getElementById('regCustName').focus();
-        }
+      } catch (err) {
+        showAuthError(err.message);
       }
     }
 
     function logoutCustomer() {
-      if (confirm('Are you sure you want to log out of your customer account?')) {
-        localStorage.removeItem('salonbridge_customer_user');
-        checkCustomerAuthAndRoute();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      if (!confirm('Log out of your customer account?')) return;
+      Store.logoutCustomer();
+      checkCustomerAuthAndRoute();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function editCustomerLocation() {
-      const cust = getStoredCustomer();
-      const current = cust?.location || 'Indiranagar, Bengaluru';
-      const updated = prompt('Enter your current neighborhood or city:', current);
+      const cust = Store.getActiveCustomer();
+      const updated = prompt('Enter your neighborhood, area, or city:', cust?.location || '');
       if (updated && updated.trim()) {
-        cust.location = updated.trim();
-        localStorage.setItem('salonbridge_customer_user', JSON.stringify(cust));
+        Store.updateCustomerLocation(updated.trim());
         renderNearbySalons();
+        showToast(`✓ Location updated to "${updated.trim()}".`);
       }
     }
 
+    function updateBookingsCounterBadge() {
+      const cust = Store.getActiveCustomer();
+      const btn = document.getElementById('myBookingsBtnLabel');
+      if (!cust || !btn) return;
+      const bookings = Store.listBookingsForCustomer(cust.email);
+      btn.innerText = `My Bookings (${bookings.length})`;
+    }
+
     // -------------------------------------------------------------
-    // ROUTER & AUTH GATE CONTROLLER
+    // ROUTER & QR HYDRATION
     // -------------------------------------------------------------
     function checkCustomerAuthAndRoute() {
-      cleanStaleDemoSalons();
-      SALON_DATABASE = getSalonDatabase();
-
-      const user = getStoredCustomer();
-      const authGate = document.getElementById('customerAuthGate');
-      const nearbyView = document.getElementById('nearbySalonsView');
-      const detailView = document.getElementById('salonDetailView');
-      const userBadge = document.getElementById('custUserBadge');
-      const badgeName = document.getElementById('custBadgeName');
-      const nearbyNavBtn = document.getElementById('nearbyNavBtn');
-      const logoutBtn = document.getElementById('custLogoutBtn');
+      Store.purgeLegacyDemoData();
 
       const params = new URLSearchParams(window.location.search);
       const isQr = params.get('qr') === '1' || params.get('qr') === 'true' || params.has('desk');
-      const salonParam = params.get('salon');
+      let salonParam = params.get('salon');
+      const payloadParam = params.get('p');
       currentDesk = params.get('desk') || 'Front Desk Counter';
 
+      if (salonParam === 'my-salon') {
+        salonParam = null;
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('salon');
+        cleanUrl.searchParams.delete('qr');
+        cleanUrl.searchParams.delete('desk');
+        cleanUrl.searchParams.delete('p');
+        window.history.replaceState({}, '', cleanUrl.toString());
+      }
+
+      if (payloadParam || salonParam) {
+        const imported = Store.importQrSalonIfNeeded(payloadParam, salonParam);
+        if (isQr && salonParam && !window.__countedQrScan) {
+          Store.incrementQrScan(salonParam);
+          window.__countedQrScan = true;
+        }
+        if (imported) salonParam = imported.slug;
+      }
+
+      const user = Store.getActiveCustomer();
+      const authGate = document.getElementById('customerAuthGate');
+      const nearbyView = document.getElementById('nearbySalonsView');
+      const detailView = document.getElementById('salonDetailView');
+      const bookingsView = document.getElementById('myBookingsView');
+
       if (!user) {
-        // Customer is not registered -> SHOW GATE, HIDE ALL SALONS & BOOKINGS
-        if (authGate) authGate.classList.remove('hidden');
-        if (nearbyView) nearbyView.classList.add('hidden');
-        if (detailView) detailView.classList.add('hidden');
-        if (userBadge) userBadge.classList.add('hidden');
-        if (nearbyNavBtn) nearbyNavBtn.classList.add('hidden');
-        if (logoutBtn) logoutBtn.classList.add('hidden');
-        document.getElementById('navHeaderSubtitle').innerText = 'Registration Required';
+        currentView = 'auth';
+        authGate.classList.remove('hidden');
+        nearbyView.classList.add('hidden');
+        detailView.classList.add('hidden');
+        bookingsView.classList.add('hidden');
+        document.getElementById('custUserBadge').classList.add('hidden');
+        document.getElementById('nearbyNavBtn').classList.add('hidden');
+        document.getElementById('myBookingsNavBtn').classList.add('hidden');
+        document.getElementById('callSalonHeaderBtn').classList.add('hidden');
+        document.getElementById('custLogoutBtn').classList.add('hidden');
+        document.getElementById('navHeaderSubtitle').innerText = 'Login Required';
 
         const qrNotice = document.getElementById('gateQrNotice');
-        if (isQr && salonParam && qrNotice) {
+        if (isQr && salonParam) {
+          const scannedSalon = Store.getSalonBySlug(salonParam);
+          document.getElementById('gateQrSalonName').innerText = scannedSalon ? scannedSalon.name : salonParam;
           qrNotice.classList.remove('hidden');
-          const prettySalon = salonParam.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-          document.getElementById('gateQrSalonName').innerText = prettySalon;
-        } else if (qrNotice) {
+        } else {
           qrNotice.classList.add('hidden');
         }
         return;
       }
 
-      // Customer IS registered
-      if (authGate) authGate.classList.add('hidden');
-      if (userBadge) {
-        userBadge.classList.remove('hidden');
-        if (badgeName) badgeName.innerText = user.name.split(' ')[0] || user.name;
-      }
-      if (logoutBtn) logoutBtn.classList.remove('hidden');
+      authGate.classList.add('hidden');
+      document.getElementById('custUserBadge').classList.remove('hidden');
+      document.getElementById('custBadgeName').innerText = user.name || user.email;
+      document.getElementById('myBookingsNavBtn').classList.remove('hidden');
+      document.getElementById('custLogoutBtn').classList.remove('hidden');
+      updateBookingsCounterBadge();
 
-      if (salonParam === 'my-salon') {
-        // Strip legacy my-salon parameter and browse real salons
-        const url = new URL(window.location.href);
-        url.searchParams.delete('salon');
-        url.searchParams.delete('qr');
-        url.searchParams.delete('desk');
-        window.history.replaceState({}, '', url.toString());
-        showNearbySalonsView();
-        return;
-      }
-
-      if (isQr && salonParam) {
-        // Scanned Standee QR Code -> Route directly to that specific salon
-        openSalonDetail(salonParam, true);
-      } else if (salonParam) {
-        // Direct salon link
-        openSalonDetail(salonParam, false);
+      if (salonParam && Store.getSalonBySlug(salonParam)) {
+        openSalonDetail(salonParam, isQr);
       } else {
-        // Browse nearby salons
         showNearbySalonsView();
       }
     }
 
     // -------------------------------------------------------------
-    // VIEW: NEARBY SALONS
+    // VIEW 1: NEARBY SALONS
     // -------------------------------------------------------------
     function showNearbySalonsView() {
+      currentView = 'nearby';
+      currentSalonSlug = null;
       document.getElementById('nearbySalonsView').classList.remove('hidden');
       document.getElementById('salonDetailView').classList.add('hidden');
+      document.getElementById('myBookingsView').classList.add('hidden');
       document.getElementById('nearbyNavBtn').classList.add('hidden');
+      document.getElementById('callSalonHeaderBtn').classList.add('hidden');
       document.getElementById('navHeaderSubtitle').innerText = 'Salons Near You';
       renderNearbySalons();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function renderNearbySalons() {
-      const container = document.getElementById('nearbySalonsContainer');
-      container.innerHTML = '';
+      const user = Store.getActiveCustomer();
+      if (!user) return;
+      document.getElementById('userLocationBadge').innerText = user.location;
 
-      const custUser = getStoredCustomer();
-      const userLoc = (custUser?.location || 'Your Area').trim();
-      if (document.getElementById('userLocationBadge')) {
-        document.getElementById('userLocationBadge').innerText = userLoc;
-      }
+      const query = (document.getElementById('salonSearchInput')?.value || '').trim().toLowerCase();
+      const showAllCities = Boolean(document.getElementById('showAllLocationsToggle')?.checked);
 
-      const db = getSalonDatabase();
-      let salons = Object.values(db);
-
-      const activePartner = getStoredCurrentSalon();
-      if (activePartner && activePartner.slug !== 'my-salon' && activePartner.name !== 'My Salon' && !salons.some(s => s.id === activePartner.id || s.slug === activePartner.slug)) {
-        salons.push({
-          id: activePartner.id || activePartner.slug,
-          slug: activePartner.slug,
-          name: activePartner.name,
-          locationKey: activePartner.area || 'indiranagar',
-          genderKey: activePartner.gender || 'unisex',
-          address: activePartner.address || 'Partner Salon Location',
-          distance: 'Nearby',
-          rating: activePartner.rating || '5.0',
-          reviews: activePartner.reviews || '0',
-          phone: activePartner.phone || '',
-          badge: 'Verified Partner',
-          tagline: activePartner.tagline || 'Custom salon styling and professional grooming services.',
-          startingPrice: 'Live Rates',
-          stylists: getStoredStylists(),
-          services: getStoredCatalog()
+      let ranked = Store.findNearbySalons(user.location, user.lat, user.lng);
+      if (query) {
+        ranked = ranked.filter((s) => {
+          const textHit = [s.name, s.address, s.city, s.area, s.tagline].filter(Boolean).join(' ').toLowerCase().includes(query);
+          const svcHit = (s.activeServices || []).some((svc) => svc.name.toLowerCase().includes(query));
+          return textHit || svcHit;
         });
       }
 
-      if (salons.length === 0) {
+      const nearbyMatches = ranked.filter((s) => s.isNearby);
+      const otherSalons = ranked.filter((s) => !s.isNearby);
+      const visibleList = showAllCities ? ranked : nearbyMatches;
+
+      const container = document.getElementById('nearbySalonsContainer');
+      container.innerHTML = '';
+
+      if (visibleList.length === 0) {
+        const otherHint = otherSalons.length > 0
+          ? `<p class="text-zinc-500">There ${otherSalons.length === 1 ? 'is 1 salon' : 'are ' + otherSalons.length + ' salons'} registered in other locations. <button type="button" onclick="document.getElementById('showAllLocationsToggle').checked = true; renderNearbySalons();" class="font-bold text-zinc-900 underline">Show all cities</button></p>`
+          : '<p class="text-zinc-400">Once a salon owner registers in your city or area, it will appear here live.</p>';
         container.innerHTML = `
-          <div class="glass-pearl rounded-3xl p-8 sm:p-12 text-center text-xs text-zinc-500 space-y-3 max-w-md mx-auto">
-            <div class="h-12 w-12 rounded-2xl bg-zinc-900/5 text-zinc-500 flex items-center justify-center text-2xl mx-auto shadow-inner">
-              📍
-            </div>
-            <h3 class="font-extrabold text-zinc-900 text-sm">No Salons Listed Near ${userLoc} Yet</h3>
-            <p class="text-zinc-400">Salons registered in the Partner Portal will appear here automatically.</p>
-          </div>
-        `;
+          <div class="glass-pearl rounded-3xl p-8 sm:p-12 text-center text-xs text-zinc-500 space-y-3 max-w-lg mx-auto">
+            <div class="h-12 w-12 rounded-2xl bg-zinc-900/5 text-zinc-500 flex items-center justify-center text-2xl mx-auto">📍</div>
+            <h3 class="font-extrabold text-zinc-900 text-sm">No Salons Found Near "${escapeHtml(user.location)}"</h3>
+            ${otherHint}
+          </div>`;
         return;
       }
 
-      salons.forEach(s => {
-        const card = document.createElement('div');
-        card.className = 'glass-pearl rounded-3xl p-6 sm:p-7 transition-all hover:scale-[1.008] border border-white/90 space-y-4 shadow-md';
-        const serviceCount = (s.services || []).length;
-        const startingPrice = s.startingPrice || (serviceCount > 0 ? `₹${Math.min(...s.services.map(x => x.price || 0))}` : 'Live Rates');
+      visibleList.forEach((s) => {
+        const svcs = s.activeServices || [];
+        const minPrice = svcs.length > 0 ? `₹${Math.min(...svcs.map((x) => x.price || 0))}` : 'Menu Pending';
+        const stylistsCount = (s.stylists || []).filter((st) => st.status !== 'leave').length;
 
+        const card = document.createElement('div');
+        card.className = 'glass-pearl rounded-3xl p-6 sm:p-7 transition-all hover:scale-[1.005] border border-white/90 space-y-4 shadow-md';
         card.innerHTML = `
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-500/20">
-                  ● Open Now
+                <span class="rounded-full ${s.isNearby ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20' : 'bg-zinc-100 text-zinc-600 border-zinc-200'} border px-2.5 py-0.5 text-[10px] font-bold">
+                  📍 ${escapeHtml(s.distanceLabel)}
                 </span>
-                <span class="rounded-full bg-zinc-900/5 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700">
-                  ${s.badge || 'Verified Partner'}
+                <span class="rounded-full bg-zinc-900/5 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700 capitalize">
+                  ${escapeHtml(s.genderFocus || 'unisex')}
                 </span>
-                <span class="text-xs font-semibold text-zinc-400">· Nearby (${userLoc})</span>
+                <span class="text-[11px] text-zinc-400 font-medium">${stylistsCount} active stylists</span>
               </div>
-              <h3 class="mt-2 text-xl font-bold text-zinc-900">${s.name}</h3>
-              <p class="text-xs text-zinc-500 mt-0.5">📍 ${s.address || 'Registered Partner Salon'}</p>
+              <h3 class="mt-2 text-xl font-bold text-zinc-900">${escapeHtml(s.name)}</h3>
+              <p class="text-xs text-zinc-500 mt-0.5">📍 ${escapeHtml(s.address || `${s.area}, ${s.city}`)}</p>
             </div>
-
             <div class="text-right">
-              <div class="flex items-center gap-1 rounded-2xl bg-zinc-900 px-3 py-1 text-white shadow-sm">
+              <div class="inline-flex items-center gap-1 rounded-2xl bg-zinc-900 px-3 py-1 text-white shadow-sm">
                 <span class="text-amber-400 font-bold text-xs">★</span>
-                <span class="text-xs font-bold">${s.rating || '5.0'}</span>
-                <span class="text-[10px] text-zinc-400">(${s.reviews || '0'})</span>
+                <span class="text-xs font-bold">${escapeHtml(s.rating || '5.0')}</span>
               </div>
-              <span class="text-[11px] text-zinc-500 font-medium block mt-1">Starting from <strong class="text-zinc-900">${startingPrice}</strong></span>
+              <span class="text-[11px] text-zinc-500 font-medium block mt-1">Starting <strong class="text-zinc-900">${minPrice}</strong></span>
             </div>
           </div>
 
-          <p class="text-xs text-zinc-600 border-t border-zinc-100 pt-3">
-            ${s.tagline || 'Book hair, styling, and grooming services directly.'}
-          </p>
+          <p class="text-xs text-zinc-600 border-t border-zinc-100 pt-3">${escapeHtml(s.tagline || 'Professional salon services')}</p>
 
           <div class="flex flex-wrap gap-1.5 text-[11px]">
-            ${(s.services || []).slice(0, 4).map(svc => `
-              <span class="rounded-lg bg-white/80 px-2.5 py-1 text-zinc-700 border border-zinc-200/80 font-medium">
-                ${svc.name} · <strong>₹${svc.price}</strong>
-              </span>
-            `).join('')}
-            ${serviceCount === 0 ? '<span class="text-zinc-400 italic text-[11px]">Rate-card live at front desk</span>' : ''}
+            ${svcs.slice(0, 5).map((svc) => `<span class="rounded-lg bg-white px-2.5 py-1 text-zinc-700 border border-zinc-200/80 font-medium">${escapeHtml(svc.name)} · <strong>₹${svc.price}</strong></span>`).join('')}
+            ${svcs.length > 5 ? `<span class="rounded-lg bg-zinc-100 px-2.5 py-1 text-zinc-500 font-semibold">+${svcs.length - 5} more</span>` : ''}
+            ${svcs.length === 0 ? '<span class="text-zinc-400 italic">Salon is configuring menu items</span>' : ''}
           </div>
 
           <div class="flex justify-end pt-2 border-t border-zinc-100">
-            <button onclick="selectNearbySalon('${s.id || s.slug}')" class="btn-gloss-noir rounded-xl px-5 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm">
-              <span>View Services & Book Chair</span>
+            <button type="button" onclick="openSalonDetail('${s.slug}', false)" class="btn-gloss-noir rounded-xl px-5 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm">
+              <span>View Menu & Book Slot</span>
               <span>→</span>
             </button>
           </div>
@@ -875,151 +721,140 @@
       });
     }
 
-    function selectNearbySalon(salonId) {
-      const db = getSalonDatabase();
-      const target = db[salonId] || (getStoredCurrentSalon()?.slug === salonId ? getStoredCurrentSalon() : null);
-      if (target) {
-        openSalonDetail(target, false);
-      } else {
-        openSalonDetail(salonId, false);
-      }
-    }
-
     // -------------------------------------------------------------
-    // SALON DETAIL & BOOKING PORTAL
+    // VIEW 2: SELECTED SALON LIVE MENU & SLOT BOOKING
     // -------------------------------------------------------------
-    function openSalonDetail(salonObj, fromQr = false) {
-      if (typeof salonObj === 'string') {
-        const db = getSalonDatabase();
-        currentSalon = db[salonObj] || (getStoredCurrentSalon()?.slug === salonObj ? getStoredCurrentSalon() : null);
-        if (!currentSalon) {
-          const formattedName = salonObj.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-          currentSalon = {
-            id: salonObj,
-            name: formattedName,
-            address: 'Partner Salon Location',
-            phone: '',
-            badge: 'Verified Partner',
-            rating: '5.0',
-            reviews: '0',
-            stylists: getStoredStylists(),
-            services: getStoredCatalog()
-          };
-        }
-      } else if (salonObj) {
-        currentSalon = salonObj;
+    function openSalonDetail(slug, fromQr) {
+      const salon = Store.getSalonBySlug(slug);
+      if (!salon) {
+        showNearbySalonsView();
+        return;
       }
 
+      currentView = 'detail';
+      currentSalonSlug = salon.slug;
+      currentFromQr = Boolean(fromQr);
       currentCategory = 'all';
 
       document.getElementById('nearbySalonsView').classList.add('hidden');
+      document.getElementById('myBookingsView').classList.add('hidden');
       document.getElementById('salonDetailView').classList.remove('hidden');
+      document.getElementById('nearbyNavBtn').classList.remove('hidden');
 
-      const backNav = document.getElementById('backToNearbyNav');
-      const nearbyNavBtn = document.getElementById('nearbyNavBtn');
+      renderActiveSalonDetail();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
-      if (fromQr) {
-        document.getElementById('qrBanner').classList.remove('hidden');
-        document.getElementById('deskNameBadge').innerText = currentDesk;
-        document.getElementById('navHeaderSubtitle').innerText = 'Standee Pass';
-        if (backNav) backNav.classList.add('hidden');
-        if (nearbyNavBtn) nearbyNavBtn.classList.remove('hidden');
-      } else {
-        document.getElementById('qrBanner').classList.add('hidden');
-        document.getElementById('navHeaderSubtitle').innerText = currentSalon.name;
-        if (backNav) backNav.classList.remove('hidden');
-        if (nearbyNavBtn) nearbyNavBtn.classList.add('hidden');
+    function renderActiveSalonDetail() {
+      const salon = Store.getSalonBySlug(currentSalonSlug);
+      if (!salon) {
+        showNearbySalonsView();
+        return;
       }
 
-      document.getElementById('salonName').innerText = currentSalon.name;
-      document.getElementById('salonAddress').innerText = currentSalon.address ? ('📍 ' + currentSalon.address) : '📍 Registered Partner Salon';
-      document.getElementById('salonRating').innerText = currentSalon.rating || '5.0';
-      document.getElementById('salonReviewsCount').innerText = currentSalon.reviews ? `(${currentSalon.reviews} reviews)` : '(Verified)';
-      document.getElementById('salonBadge').innerText = currentSalon.badge || 'Verified Partner';
-      
-      const stylistCount = (currentSalon.stylists || []).length;
-      document.getElementById('salonStylistCount').innerText = stylistCount > 0
-        ? `${stylistCount} Stylists Active on Floor`
-        : `Walk-in / Direct Desk Counter`;
+      if (currentFromQr) {
+        document.getElementById('qrBanner').classList.remove('hidden');
+        document.getElementById('deskNameBadge').innerText = currentDesk;
+        document.getElementById('navHeaderSubtitle').innerText = `QR · ${salon.name}`;
+      } else {
+        document.getElementById('qrBanner').classList.add('hidden');
+        document.getElementById('navHeaderSubtitle').innerText = salon.name;
+      }
 
-      const phoneClean = (currentSalon.phone || '').replace(/[^0-9]/g, '');
+      const cfg = salon.slotConfig || {};
+      const openLabel = Store.minutesTo12h(Store.parseTimeToMinutes(cfg.openTime || '09:30'));
+      const closeLabel = Store.minutesTo12h(Store.parseTimeToMinutes(cfg.closeTime || '21:00'));
+
+      document.getElementById('salonHoursBadge').innerText = `${openLabel} – ${closeLabel}`;
+      document.getElementById('salonBadge').innerText = `${salon.badge || 'Verified'} · ${salon.genderFocus || 'Unisex'}`;
+      document.getElementById('salonName').innerText = salon.name;
+      document.getElementById('salonAddress').innerText = `📍 ${salon.address || `${salon.area}, ${salon.city}`}`;
+      document.getElementById('salonTagline').innerText = salon.tagline || '';
+      document.getElementById('salonRating').innerText = salon.rating || '5.0';
+
+      const activeStylists = (salon.stylists || []).filter((st) => st.status !== 'leave');
+      document.getElementById('salonStylistCount').innerText = `${activeStylists.length} Stylist${activeStylists.length === 1 ? '' : 's'} Available`;
+
       const callBtn = document.getElementById('callSalonHeaderBtn');
-      if (phoneClean) {
-        callBtn.href = `tel:${phoneClean}`;
+      const cleanPhone = (salon.phone || '').replace(/[^0-9]/g, '');
+      if (cleanPhone) {
+        callBtn.href = `tel:${cleanPhone}`;
         callBtn.classList.remove('hidden');
       } else {
         callBtn.classList.add('hidden');
       }
 
-      // Populate stylists dropdown dynamically for this salon
       const stylistSelect = document.getElementById('stylistSelect');
-      stylistSelect.innerHTML = `<option value="Any Available Stylist">Any Specialist Available (Fastest)</option>`;
-      (currentSalon.stylists || []).forEach(st => {
-        const opt = document.createElement('option');
-        opt.value = st.name;
-        opt.innerText = `${st.name} — ${st.role}`;
-        stylistSelect.appendChild(opt);
-      });
-
-      // Auto-prefill customer credentials from registered email profile
-      const custUser = getStoredCustomer();
-      if (custUser) {
-        const nameInput = document.getElementById('custName');
-        const phoneInput = document.getElementById('custPhone');
-        if (nameInput) nameInput.value = custUser.name || '';
-        if (phoneInput) phoneInput.value = custUser.phone || '';
+      const prevStylist = stylistSelect.value;
+      stylistSelect.innerHTML = `<option value="Any Available Stylist">Any Available Stylist (Fastest)</option>` +
+        activeStylists.map((st) => `<option value="${escapeHtml(st.name)}">${escapeHtml(st.name)} — ${escapeHtml(st.role)}</option>`).join('');
+      if (prevStylist && Array.from(stylistSelect.options).some((o) => o.value === prevStylist)) {
+        stylistSelect.value = prevStylist;
       }
 
-      renderServices();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderSalonMenuServices(salon);
+
+      if (activeService) {
+        const refreshedSvc = (salon.services || []).find((s) => s.id === activeService.id && s.active !== false);
+        if (refreshedSvc) {
+          activeService = refreshedSvc;
+          document.getElementById('drawerServiceName').innerText = refreshedSvc.name;
+          document.getElementById('drawerDurationPrice').innerText = `${refreshedSvc.durationText || refreshedSvc.durationMinutes + ' mins'} · ₹${refreshedSvc.price}`;
+          document.getElementById('drawerTotal').innerText = `₹${refreshedSvc.price}`;
+          renderCustomerSlots();
+        } else {
+          closeDrawer();
+        }
+      }
     }
 
-    function resetBookingSelection() {
-      document.getElementById('successBanner').classList.add('hidden');
-      document.getElementById('bookingDrawer').classList.add('hidden');
-      activeService = null;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    function renderSalonMenuServices(salon) {
+      const activeServices = (salon.services || []).filter((s) => s.active !== false);
+      const cats = [
+        { id: 'all', label: 'All Services', count: activeServices.length },
+        { id: 'hair', label: '💇 Hair', count: activeServices.filter((s) => s.category === 'hair').length },
+        { id: 'skin', label: '✨ Facial & Skin', count: activeServices.filter((s) => s.category === 'skin').length },
+        { id: 'grooming', label: '💈 Grooming', count: activeServices.filter((s) => s.category === 'grooming').length },
+        { id: 'spa', label: '💆 Spa & Massage', count: activeServices.filter((s) => s.category === 'spa').length },
+      ];
 
-    function renderServices() {
+      document.getElementById('detailCategoryTabs').innerHTML = cats
+        .map((c) => {
+          const active = currentCategory === c.id;
+          return `<button type="button" onclick="filterCategory('${c.id}')" class="whitespace-nowrap rounded-xl px-3.5 py-2 transition-all ${active ? 'bg-zinc-900 font-bold text-white shadow-sm' : 'border border-zinc-200 bg-white font-semibold text-zinc-700 hover:bg-zinc-50'}">${c.label} (${c.count})</button>`;
+        })
+        .join('');
+
+      const filtered = currentCategory === 'all' ? activeServices : activeServices.filter((s) => s.category === currentCategory);
       const container = document.getElementById('servicesContainer');
       container.innerHTML = '';
-
-      const services = currentSalon.services || [];
-      const filtered = currentCategory === 'all'
-        ? services
-        : services.filter(s => s.category === currentCategory);
 
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="glass-pearl rounded-2xl p-8 text-center text-xs text-zinc-500 space-y-2">
-            <p class="font-bold text-zinc-700">No services listed yet for this category.</p>
-            <p class="text-zinc-400">Services and rates will appear as soon as the salon partner configures their menu.</p>
-          </div>
-        `;
+            <p class="font-bold text-zinc-700">No services listed in this category yet.</p>
+            <p class="text-zinc-400">Any service added or updated by the salon owner will show up here immediately.</p>
+          </div>`;
         return;
       }
 
-      filtered.forEach(service => {
+      filtered.forEach((svc) => {
         const card = document.createElement('div');
-        card.className = 'glass-pearl rounded-2xl p-4 sm:p-5 transition-all hover:scale-[1.008] border border-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+        card.className = 'glass-pearl rounded-2xl p-4 sm:p-5 transition-all hover:scale-[1.006] border border-white/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
         card.innerHTML = `
           <div class="space-y-1">
-            <div class="flex items-center gap-2">
-              <h3 class="text-base font-bold text-zinc-900">${service.name}</h3>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base font-bold text-zinc-900">${escapeHtml(svc.name)}</h3>
               <span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-600">
-                ⏱ ${service.duration || '30 mins'}
+                ⏱ ${escapeHtml(svc.durationText || svc.durationMinutes + ' mins')}
               </span>
             </div>
-            <p class="text-xs text-zinc-500">${service.description || service.desc || 'Professional salon service'}</p>
+            <p class="text-xs text-zinc-500">${escapeHtml(svc.desc || 'Salon service')}</p>
           </div>
           <div class="flex items-center justify-between sm:justify-end gap-4 border-t sm:border-t-0 pt-3 sm:pt-0 border-zinc-100">
-            <div class="text-left sm:text-right">
-              <span class="text-xs text-zinc-400 block sm:inline">Price: </span>
-              <span class="text-lg font-extrabold text-zinc-900">₹${service.price}</span>
-            </div>
-            <button onclick="openBookingDrawer('${service.id}')" class="btn-gloss-noir rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap shadow-md">
-              Book Seat →
+            <span class="text-lg font-extrabold text-zinc-900">₹${svc.price}</span>
+            <button type="button" onclick="openBookingDrawer('${svc.id}')" class="btn-gloss-noir rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap shadow-md">
+              Select & Book Slot →
             </button>
           </div>
         `;
@@ -1027,112 +862,293 @@
       });
     }
 
-    function filterCategory(cat, btn) {
+    function filterCategory(cat) {
       currentCategory = cat;
-      document.querySelectorAll('.category-pill').forEach(b => {
-        b.className = 'category-pill whitespace-nowrap rounded-xl border border-zinc-200 bg-white/80 px-4 py-2 font-semibold text-zinc-700 hover:bg-white shadow-sm transition-all';
-      });
-      btn.className = 'category-pill active whitespace-nowrap rounded-xl border border-zinc-900 bg-zinc-900 px-4 py-2 font-bold text-white shadow-sm transition-all';
-      renderServices();
+      const salon = Store.getSalonBySlug(currentSalonSlug);
+      if (salon) renderSalonMenuServices(salon);
+    }
+
+    function openBookingDrawer(serviceId) {
+      const salon = Store.getSalonBySlug(currentSalonSlug);
+      if (!salon) return;
+      const svc = (salon.services || []).find((s) => s.id === serviceId && s.active !== false);
+      if (!svc) return;
+
+      activeService = svc;
+      document.getElementById('successBanner').classList.add('hidden');
+      document.getElementById('bookingDrawer').classList.remove('hidden');
+      document.getElementById('drawerServiceName').innerText = svc.name;
+      document.getElementById('drawerDurationPrice').innerText = `${svc.durationText || svc.durationMinutes + ' mins'} · ₹${svc.price}`;
+      document.getElementById('drawerTotal').innerText = `₹${svc.price}`;
+
+      const dateInput = document.getElementById('bookingDateInput');
+      const today = Store.todayIsoDate();
+      dateInput.min = today;
+      if (!dateInput.value || dateInput.value < today) dateInput.value = today;
+
+      const user = Store.getActiveCustomer();
+      if (user) {
+        document.getElementById('custName').value = user.name || '';
+        document.getElementById('custPhone').value = user.phone || '';
+      }
+
+      setBookingMode('scheduled');
+      document.getElementById('bookingDrawer').scrollIntoView({ behavior: 'smooth' });
     }
 
     function setBookingMode(mode) {
       bookingMode = mode;
-      const walkinBtn = document.getElementById('modeWalkinBtn');
-      const scheduledBtn = document.getElementById('modeScheduledBtn');
+      const schedBtn = document.getElementById('modeScheduledBtn');
+      const walkBtn = document.getElementById('modeWalkinBtn');
       const picker = document.getElementById('slotPickerContainer');
-      const notice = document.getElementById('walkinNotice');
+      const dateWrap = document.getElementById('slotDateWrap');
+      const walkNotice = document.getElementById('walkinNotice');
 
       if (mode === 'walkin') {
-        walkinBtn.className = 'flex-1 rounded-xl bg-white py-2 font-bold text-zinc-900 shadow-sm transition-all';
-        scheduledBtn.className = 'flex-1 rounded-xl py-2 font-semibold text-zinc-600 hover:text-zinc-900 transition-all';
+        walkBtn.className = 'flex-1 rounded-xl bg-white py-2.5 font-bold text-zinc-900 shadow-sm transition-all';
+        schedBtn.className = 'flex-1 rounded-xl py-2.5 font-semibold text-zinc-600 hover:text-zinc-900 transition-all';
         picker.classList.add('hidden');
-        notice.classList.remove('hidden');
-        selectedSlotTime = 'Immediate Walk-in (~12 min wait)';
+        dateWrap.classList.add('hidden');
+        walkNotice.classList.remove('hidden');
+        selectedSlotKey = '';
+        selectedSlotLabel = 'Immediate Walk-In';
+        document.getElementById('summarySlotLabel').innerText = 'Immediate Walk-In (Today)';
       } else {
-        scheduledBtn.className = 'flex-1 rounded-xl bg-white py-2 font-bold text-zinc-900 shadow-sm transition-all';
-        walkinBtn.className = 'flex-1 rounded-xl py-2 font-semibold text-zinc-600 hover:text-zinc-900 transition-all';
+        schedBtn.className = 'flex-1 rounded-xl bg-white py-2.5 font-bold text-zinc-900 shadow-sm transition-all';
+        walkBtn.className = 'flex-1 rounded-xl py-2.5 font-semibold text-zinc-600 hover:text-zinc-900 transition-all';
         picker.classList.remove('hidden');
-        notice.classList.add('hidden');
-        selectedSlotTime = '10:30 AM Today';
+        dateWrap.classList.remove('hidden');
+        walkNotice.classList.add('hidden');
+        selectedSlotKey = '';
+        selectedSlotLabel = '';
+        renderCustomerSlots();
       }
     }
 
-    function openBookingDrawer(serviceId) {
-      activeService = currentSalon.services.find(s => s.id === serviceId);
-      if (!activeService) return;
+    function renderCustomerSlots() {
+      if (bookingMode !== 'scheduled') return;
+      const salon = Store.getSalonBySlug(currentSalonSlug);
+      if (!salon) return;
+      const dateStr = document.getElementById('bookingDateInput').value || Store.todayIsoDate();
+      const stylistName = document.getElementById('stylistSelect').value;
 
-      document.getElementById('bookingDrawer').classList.remove('hidden');
-      document.getElementById('drawerServiceName').innerText = activeService.name;
-      document.getElementById('drawerDurationPrice').innerText = `${activeService.duration} · ₹${activeService.price} (Inclusive of all taxes)`;
-      document.getElementById('drawerTotal').innerText = `₹${activeService.price}`;
+      const slots = Store.computeSalonSlots(salon, dateStr, { stylistName, hidePast: true });
+      const grid = document.getElementById('customerSlotsGrid');
+      grid.innerHTML = '';
 
-      setBookingMode('walkin');
-      document.getElementById('bookingDrawer').scrollIntoView({ behavior: 'smooth' });
+      const availableSlots = slots.filter((s) => s.available);
+      if (selectedSlotKey && !availableSlots.some((s) => s.key === selectedSlotKey)) {
+        selectedSlotKey = '';
+        selectedSlotLabel = '';
+      }
+      if (!selectedSlotKey && availableSlots.length > 0) {
+        selectedSlotKey = availableSlots[0].key;
+        selectedSlotLabel = availableSlots[0].label;
+      }
 
-      // 7-min slot lock countdown
-      let seconds = 420;
-      clearInterval(lockTimerInterval);
-      lockTimerInterval = setInterval(() => {
-        seconds--;
-        if (seconds <= 0) {
-          clearInterval(lockTimerInterval);
-          document.getElementById('drawerTimer').innerText = 'Expired';
+      if (slots.length === 0 || availableSlots.length === 0) {
+        grid.innerHTML = `<div class="col-span-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-center text-xs text-zinc-500">No open slots left on ${dateStr}. Try selecting tomorrow or Walk-In Now.</div>`;
+        document.getElementById('summarySlotLabel').innerText = 'No slots available';
+        return;
+      }
+
+      slots.forEach((s) => {
+        if (s.isPast) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isSelected = selectedSlotKey === s.key && s.available;
+        if (!s.available) {
+          btn.disabled = true;
+          btn.className = 'rounded-xl border border-zinc-200 bg-zinc-100 p-2 text-[11px] font-medium text-zinc-400 cursor-not-allowed line-through';
+          btn.innerText = s.label;
+          btn.title = s.isBlocked ? 'Blocked by salon' : 'Slot full';
         } else {
-          const m = String(Math.floor(seconds / 60)).padStart(2, '0');
-          const s = String(seconds % 60).padStart(2, '0');
-          document.getElementById('drawerTimer').innerText = `${m}:${s}`;
+          btn.onclick = () => {
+            selectedSlotKey = s.key;
+            selectedSlotLabel = s.label;
+            renderCustomerSlots();
+          };
+          btn.className = isSelected
+            ? 'rounded-xl bg-zinc-900 text-white p-2 text-xs font-bold shadow-md'
+            : 'rounded-xl bg-white border border-zinc-200 p-2 text-xs font-semibold text-zinc-800 hover:border-zinc-400';
+          btn.innerHTML = `<div>${s.label}</div><div class="text-[9px] ${isSelected ? 'text-zinc-300' : 'text-emerald-700'}">${s.availableSpots} left</div>`;
         }
-      }, 1000);
-    }
-
-    function chooseSlot(btn, time) {
-      selectedSlotTime = time;
-      document.querySelectorAll('.slot-choice').forEach(b => {
-        b.className = 'slot-choice rounded-xl bg-white border border-zinc-200 p-2.5 text-xs font-semibold hover:bg-zinc-100';
+        grid.appendChild(btn);
       });
-      btn.className = 'slot-choice rounded-xl bg-zinc-900 text-white p-2.5 text-xs font-bold shadow-md';
+
+      document.getElementById('summarySlotLabel').innerText = selectedSlotLabel ? `${dateStr} · ${selectedSlotLabel}` : 'Choose a slot';
     }
 
     function closeDrawer() {
       document.getElementById('bookingDrawer').classList.add('hidden');
-      clearInterval(lockTimerInterval);
+      activeService = null;
+    }
+
+    function resetBookingSelection() {
+      document.getElementById('successBanner').classList.add('hidden');
+      closeDrawer();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function confirmBooking() {
-      if (!activeService) return;
+      const user = Store.getActiveCustomer();
+      const salon = Store.getSalonBySlug(currentSalonSlug);
+      if (!user || !salon || !activeService) return;
 
-      const custName = (document.getElementById('custName')?.value || '').trim();
-      const custPhone = (document.getElementById('custPhone')?.value || '').trim();
-
+      const custName = document.getElementById('custName').value.trim();
+      const custPhone = document.getElementById('custPhone').value.trim();
       if (!custName || !custPhone) {
-        alert('Please enter your full name and mobile number to complete your booking.');
-        const nameInput = document.getElementById('custName');
-        if (nameInput) nameInput.focus();
+        alert('Please enter your name and phone number to confirm booking.');
         return;
       }
 
-      const stylist = document.getElementById('stylistSelect').value;
+      if (bookingMode === 'scheduled' && !selectedSlotKey) {
+        alert('Please select an available time slot.');
+        return;
+      }
 
-      document.getElementById('bookingDrawer').classList.add('hidden');
-      clearInterval(lockTimerInterval);
+      const dateStr = document.getElementById('bookingDateInput').value || Store.todayIsoDate();
+      const stylistName = document.getElementById('stylistSelect').value;
+      const paymentMode = document.getElementById('paymentPref').value;
 
-      document.getElementById('confSalon').innerText = currentSalon.name;
-      document.getElementById('confService').innerText = activeService.name;
-      document.getElementById('confSlot').innerText = `${selectedSlotTime} (${stylist})`;
-      document.getElementById('confTotal').innerText = `₹${activeService.price}`;
+      try {
+        const booking = Store.createBooking({
+          salonSlug: salon.slug,
+          customerEmail: user.email,
+          customerName: custName,
+          customerPhone: custPhone,
+          customerLocation: user.location,
+          services: [activeService],
+          stylistName,
+          date: bookingMode === 'walkin' ? Store.todayIsoDate() : dateStr,
+          slotKey: bookingMode === 'walkin' ? '' : selectedSlotKey,
+          slotTime: bookingMode === 'walkin' ? 'Immediate Walk-In' : selectedSlotLabel,
+          mode: bookingMode,
+          paymentMode,
+          desk: currentFromQr ? currentDesk : 'Online Portal',
+        });
 
-      // WhatsApp prefilled message with customer details
-      const waMsg = encodeURIComponent(
-        `Hi ${currentSalon.name}! My name is ${custName} (${custPhone}). I just confirmed *${activeService.name}* with *${stylist}* for *${selectedSlotTime}* (Ref: #SB-98421, Total: ₹${activeService.price}). Please reserve my chair!`
-      );
-      document.getElementById('waDirectBtn').href = `https://wa.me/${currentSalon.phone.replace(/[^0-9]/g, '')}?text=${waMsg}`;
+        document.getElementById('bookingDrawer').classList.add('hidden');
+        document.getElementById('confCode').innerText = booking.bookingCode;
+        document.getElementById('confSalon').innerText = salon.name;
+        document.getElementById('confService').innerText = booking.serviceName;
+        document.getElementById('confSlot').innerText = `${booking.date} · ${booking.slotTime} (${booking.stylistName})`;
+        document.getElementById('confTotal').innerText = `₹${booking.price}`;
 
-      document.getElementById('successBanner').classList.remove('hidden');
-      document.getElementById('successBanner').scrollIntoView({ behavior: 'smooth' });
+        const salonPhone = (salon.phone || '').replace(/[^0-9]/g, '');
+        const waBtn = document.getElementById('waDirectBtn');
+        if (salonPhone) {
+          const msg = encodeURIComponent(
+            `Hi ${salon.name}! My name is ${custName} (${booking.customerPhone}). I booked ${booking.serviceName} (${booking.bookingCode}) for ${booking.date} at ${booking.slotTime} with ${booking.stylistName}.`,
+          );
+          waBtn.href = `https://wa.me/${salonPhone}?text=${msg}`;
+          waBtn.classList.remove('hidden');
+        } else {
+          waBtn.classList.add('hidden');
+        }
+
+        document.getElementById('successBanner').classList.remove('hidden');
+        document.getElementById('successBanner').scrollIntoView({ behavior: 'smooth' });
+        updateBookingsCounterBadge();
+      } catch (err) {
+        alert(err.message);
+        renderCustomerSlots();
+      }
     }
 
-    // Initialize customer authentication & routing on page load
+    // -------------------------------------------------------------
+    // VIEW 3: MY BOOKINGS
+    // -------------------------------------------------------------
+    function showMyBookingsView() {
+      currentView = 'bookings';
+      document.getElementById('nearbySalonsView').classList.add('hidden');
+      document.getElementById('salonDetailView').classList.add('hidden');
+      document.getElementById('myBookingsView').classList.remove('hidden');
+      document.getElementById('nearbyNavBtn').classList.remove('hidden');
+      document.getElementById('callSalonHeaderBtn').classList.add('hidden');
+      document.getElementById('navHeaderSubtitle').innerText = 'My Bookings';
+      renderMyBookings();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderMyBookings() {
+      const user = Store.getActiveCustomer();
+      if (!user) return;
+      const list = Store.listBookingsForCustomer(user.email);
+      const container = document.getElementById('myBookingsContainer');
+      container.innerHTML = '';
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="glass-pearl rounded-3xl p-8 text-center text-xs text-zinc-500 space-y-3">
+            <p class="font-bold text-zinc-800 text-sm">You have no bookings yet</p>
+            <button type="button" onclick="showNearbySalonsView()" class="btn-gloss-noir rounded-xl px-4 py-2 font-bold">Browse Salons Near You</button>
+          </div>`;
+        return;
+      }
+
+      list.forEach((b) => {
+        const card = document.createElement('div');
+        card.className = 'glass-pearl rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-white/90';
+        const statusLabel = {
+          confirmed: '<span class="rounded-full bg-emerald-500/10 text-emerald-700 px-2.5 py-0.5 text-[10px] font-bold">Confirmed</span>',
+          waiting: '<span class="rounded-full bg-amber-500/10 text-amber-700 px-2.5 py-0.5 text-[10px] font-bold">In Walk-In Queue</span>',
+          'in-chair': '<span class="rounded-full bg-indigo-500/10 text-indigo-700 px-2.5 py-0.5 text-[10px] font-bold">In Chair</span>',
+          completed: '<span class="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-bold">Completed</span>',
+          cancelled: '<span class="rounded-full bg-rose-100 text-rose-700 px-2.5 py-0.5 text-[10px] font-bold">Cancelled</span>',
+        };
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-mono text-[11px] font-bold bg-zinc-100 px-2 py-0.5 rounded">${b.bookingCode}</span>
+              <h3 class="font-bold text-sm text-zinc-900">${escapeHtml(b.salonName)}</h3>
+              ${statusLabel[b.status] || statusLabel.confirmed}
+            </div>
+            <p class="text-xs text-zinc-700">
+              <strong>${escapeHtml(b.serviceName)}</strong> · ₹${b.price} · Stylist: <strong>${escapeHtml(b.stylistName)}</strong>
+            </p>
+            <p class="text-[11px] text-zinc-500">${b.date} at <strong>${escapeHtml(b.slotTime)}</strong> · ${escapeHtml(b.paymentMode)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openSalonDetail('${b.salonSlug}', false)" class="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50">
+              View Salon
+            </button>
+            ${(b.status === 'confirmed' || b.status === 'waiting') ? `<button type="button" onclick="cancelMyBooking('${b.id}')" class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100">Cancel Slot</button>` : ''}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function cancelMyBooking(id) {
+      if (!confirm('Cancel this booked slot?')) return;
+      Store.updateBookingStatus(id, 'cancelled');
+      renderMyBookings();
+      updateBookingsCounterBadge();
+      showToast('✓ Booking cancelled and slot freed.');
+    }
+
+    // -------------------------------------------------------------
+    // REAL-TIME LIVE SYNC LISTENER (SALON -> CUSTOMER)
+    // -------------------------------------------------------------
+    Store.subscribeSync((evt) => {
+      if (currentView === 'auth') return;
+      updateBookingsCounterBadge();
+
+      if (currentView === 'nearby') {
+        renderNearbySalons();
+      } else if (currentView === 'detail' && currentSalonSlug) {
+        if (evt.type === 'MENU_UPDATED' && evt.detail?.salonSlug === currentSalonSlug) {
+          showToast('✓ Salon just updated their live menu & rates!');
+        } else if (evt.type === 'SLOTS_UPDATED' && evt.detail?.salonSlug === currentSalonSlug) {
+          showToast('✓ Available slots updated by salon.');
+        }
+        renderActiveSalonDetail();
+      } else if (currentView === 'bookings') {
+        renderMyBookings();
+      }
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
       checkCustomerAuthAndRoute();
     });

@@ -283,6 +283,17 @@ export class SalonService {
   }
 
   // Availability
+  async getPublicAvailabilityBySlug(
+    slug: string,
+    query: { date: string; serviceIds: string[]; staffId?: string },
+  ) {
+    const salon = await this.repo.findSalonBySlug(slug);
+    if (!salon) {
+      throw new AppError(404, ErrorCode.NOT_FOUND, 'Salon not found');
+    }
+    return this.getAvailability(salon.id, query);
+  }
+
   async getAvailability(
     salonId: string,
     query: { date: string; serviceIds: string[]; staffId?: string },

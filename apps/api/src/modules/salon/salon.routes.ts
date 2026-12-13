@@ -79,6 +79,22 @@ export function registerSalonRoutes(app: FastifyInstance, salonService: SalonSer
     },
   });
 
+  server.get('/api/v1/public/salons/:slug/availability', {
+    schema: {
+      tags: ['Customer Discovery'],
+      summary: 'Compute available booking slots for a salon by slug',
+      params: z.object({ slug: z.string().min(1) }),
+      querystring: AvailabilityQuerySchema,
+    },
+    handler: async (request) => {
+      const result = await salonService.getPublicAvailabilityBySlug(
+        request.params.slug,
+        request.query,
+      );
+      return { data: result };
+    },
+  });
+
   server.patch('/api/v1/salon/profile', {
     preHandler: ownerOrManager,
     schema: {

@@ -55,7 +55,7 @@ export default function SalonDetailPage({ params }: { params: Promise<{ slug: st
     try {
       const qs = new URLSearchParams({ date, serviceIds: selectedServices.join(',') });
       const res = await apiFetch<{ slots: Array<{ startTime: string; startAt: string }> }>(
-        `/api/v1/salon/availability?${qs.toString()}`,
+        `/api/v1/public/salons/${slug}/availability?${qs.toString()}`,
       );
       setSlots(res.slots);
     } catch (err) {
