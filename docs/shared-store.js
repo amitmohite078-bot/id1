@@ -52,7 +52,7 @@
   function getBroadcastChannel() {
     if (broadcastChannel) return broadcastChannel;
     try {
-      if (typeof BroadcastChannel !== 'undefined') {
+      if (typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         broadcastChannel = new BroadcastChannel(KEYS.CHANNEL);
       }
     } catch (_) {}
@@ -285,7 +285,34 @@
 
   function subscribeSync(handler) {
     if (typeof window === 'undefined') return () => {};
+    let lastFingerprint = [
+      getStorage().getItem(KEYS.LAST_EVENT) || '',
+      getStorage().getItem(KEYS.BOOKINGS) || '',
+      getStorage().getItem(KEYS.SALONS) || '',
+    ].join('|');
+
+    const updateFingerprint = () => {
+      lastFingerprint = [
+        getStorage().getItem(KEYS.LAST_EVENT) || '',
+        getStorage().getItem(KEYS.BOOKINGS) || '',
+        getStorage().getItem(KEYS.SALONS) || '',
+      ].join('|');
+    };
+
+    const emitIfChanged = (type) => {
+      const next = [
+        getStorage().getItem(KEYS.LAST_EVENT) || '',
+        getStorage().getItem(KEYS.BOOKINGS) || '',
+        getStorage().getItem(KEYS.SALONS) || '',
+      ].join('|');
+      if (next !== lastFingerprint) {
+        lastFingerprint = next;
+        handler({ type, ts: Date.now() });
+      }
+    };
+
     const onMessage = (evt) => {
+      updateFingerprint();
       if (evt && evt.data) handler(evt.data);
     };
     const onStorage = (evt) => {
@@ -296,21 +323,47 @@
         evt.key === KEYS.CUSTOMERS ||
         evt.key === KEYS.LAST_EVENT
       ) {
+        updateFingerprint();
         const parsed = evt.key === KEYS.LAST_EVENT ? safeJsonParse(evt.newValue, null) : { type: 'STORAGE_CHANGED', key: evt.key, ts: Date.now() };
         handler(parsed || { type: 'STORAGE_CHANGED', ts: Date.now() });
       }
     };
-    const onFocus = () => handler({ type: 'WINDOW_FOCUS', ts: Date.now() });
+    const onFocus = () => {
+      updateFingerprint();
+      handler({ type: 'WINDOW_FOCUS', ts: Date.now() });
+    };
+    const onPageShow = () => {
+      updateFingerprint();
+      handler({ type: 'PAGE_SHOW', ts: Date.now() });
+    };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        updateFingerprint();
+        handler({ type: 'VISIBILITY_VISIBLE', ts: Date.now() });
+      }
+    };
 
     const ch = getBroadcastChannel();
     if (ch) ch.addEventListener('message', onMessage);
     window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onFocus);
+    window.addEventListener('pageshow', onPageShow);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    const pollId = typeof window.setInterval === 'function' ? window.setInterval(() => emitIfChanged('SYNC_POLL'), 1800) : null;
 
     return () => {
       if (ch) ch.removeEventListener('message', onMessage);
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pageshow', onPageShow);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+      if (pollId !== null && typeof window.clearInterval === 'function') {
+        window.clearInterval(pollId);
+      }
     };
   }
 
@@ -923,14 +976,43 @@
     return record;
   }
 
+  function listAllBookings() {
+    return readBookingsList()
+      .slice()
+      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }
+
   function listBookingsForSalon(salonSlug) {
-    return readBookingsList().filter((b) => b.salonSlug === salonSlug);
+    const clean = String(salonSlug || '').trim().toLowerCase();
+    if (!clean) return [];
+    return listAllBookings().filter((b) => String(b.salonSlug || '').trim().toLowerCase() === clean);
+  }
+
+  function getOtherSalonsBookingSummary(excludeSlug) {
+    const exclude = String(excludeSlug || '').trim().toLowerCase();
+    const map = readSalonsMap();
+    const bySlug = {};
+    listAllBookings().forEach((b) => {
+      const slug = String(b.salonSlug || '').trim().toLowerCase();
+      if (!slug || slug === exclude) return;
+      if (!bySlug[slug]) {
+        const s = map[slug];
+        bySlug[slug] = {
+          salonSlug: slug,
+          salonName: (s && s.name) || b.salonName || slug,
+          salonEmail: (s && s.email) || '',
+          count: 0,
+        };
+      }
+      bySlug[slug].count += 1;
+    });
+    return Object.values(bySlug);
   }
 
   function listBookingsForCustomer(email) {
     const clean = String(email || '').trim().toLowerCase();
     if (!clean) return [];
-    return readBookingsList().filter((b) => b.customerEmail === clean);
+    return listAllBookings().filter((b) => String(b.customerEmail || '').trim().toLowerCase() === clean);
   }
 
   function updateBookingStatus(bookingId, newStatus) {
@@ -1473,6 +1555,122 @@
     return fullUrl.length <= 1450 ? fullUrl : shortUrl;
   }
 
+  function encodeBookingTransfer(booking) {
+    if (!booking || !booking.salonSlug || !booking.bookingCode) return '';
+    const arr = [
+      1,
+      booking.salonSlug,
+      booking.salonName || '',
+      booking.bookingCode,
+      booking.customerEmail || '',
+      booking.customerName || 'Customer',
+      booking.customerPhone || '',
+      booking.customerLocation || '',
+      booking.serviceName || 'Salon Service',
+      booking.durationText || '30 mins',
+      Number(booking.price) || 0,
+      booking.stylistName || 'Any Available Stylist',
+      booking.date || todayIsoDate(),
+      booking.slotKey || '',
+      booking.slotTime || 'Confirmed Slot',
+      booking.mode || 'scheduled',
+      booking.paymentMode || 'Pay at Salon Desk',
+      booking.desk || 'Online Portal',
+      booking.status || 'confirmed',
+      booking.createdAt || new Date().toISOString(),
+    ];
+    return utf8ToBase64Url(JSON.stringify(arr));
+  }
+
+  function decodeBookingTransfer(rawOrUrl) {
+    let token = String(rawOrUrl || '').trim();
+    if (!token) return null;
+    if (token.includes('import_booking=')) {
+      try {
+        const u = new URL(token);
+        token = u.searchParams.get('import_booking') || token;
+      } catch (_) {
+        const m = token.match(/import_booking=([A-Za-z0-9_-]+)/);
+        if (m) token = m[1];
+      }
+    }
+    try {
+      const arr = JSON.parse(base64UrlToUtf8(token));
+      if (!Array.isArray(arr) || arr[0] !== 1 || !arr[1] || !arr[3]) return null;
+      return {
+        id: 'bk_imp_' + String(arr[3]).replace(/[^a-zA-Z0-9]/g, ''),
+        salonSlug: String(arr[1]).trim().toLowerCase(),
+        salonName: String(arr[2] || arr[1]),
+        bookingCode: String(arr[3]),
+        customerEmail: String(arr[4] || '').trim().toLowerCase(),
+        customerName: String(arr[5] || 'Customer').trim(),
+        customerPhone: String(arr[6] || '').trim(),
+        customerLocation: String(arr[7] || '').trim(),
+        serviceIds: [],
+        serviceName: String(arr[8] || 'Salon Service'),
+        durationText: String(arr[9] || '30 mins'),
+        price: Number(arr[10]) || 0,
+        stylistName: String(arr[11] || 'Any Available Stylist'),
+        date: String(arr[12] || todayIsoDate()),
+        slotKey: String(arr[13] || ''),
+        slotTime: String(arr[14] || 'Confirmed Slot'),
+        mode: arr[15] === 'walkin' ? 'walkin' : 'scheduled',
+        paymentMode: String(arr[16] || 'Pay at Salon Desk'),
+        desk: String(arr[17] || 'Cross-Device Sync'),
+        status: String(arr[18] || 'confirmed'),
+        createdAt: String(arr[19] || new Date().toISOString()),
+        importedCrossDevice: true,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function importBookingToken(rawOrUrl) {
+    const decoded = decodeBookingTransfer(rawOrUrl);
+    if (!decoded) {
+      throw new Error('Invalid booking sync link or token. Please paste the full booking sync link from the customer confirmation screen.');
+    }
+    const targetSalon = getSalonBySlug(decoded.salonSlug);
+    if (!targetSalon) {
+      throw new Error(`This booking is for "${decoded.salonName}" (${decoded.salonSlug}), which is not registered in this browser yet.`);
+    }
+    const list = readBookingsList();
+    const existing = list.find(
+      (b) =>
+        String(b.bookingCode || '').toUpperCase() === decoded.bookingCode.toUpperCase() &&
+        String(b.salonSlug || '').toLowerCase() === decoded.salonSlug,
+    );
+    if (existing) {
+      return { imported: false, alreadyExisted: true, booking: existing };
+    }
+    list.unshift(decoded);
+    writeBookingsList(list);
+    appendAuditLog('BOOKING_IMPORTED', `${targetSalon.name} (${decoded.bookingCode})`, decoded.customerEmail || decoded.customerPhone || 'sync', {
+      salonSlug: decoded.salonSlug,
+      slotTime: decoded.slotTime,
+      price: decoded.price,
+    });
+    emitSync('BOOKINGS_UPDATED', { salonSlug: decoded.salonSlug, bookingId: decoded.id });
+    return { imported: true, alreadyExisted: false, booking: decoded };
+  }
+
+  function resolveSalonBaseUrl() {
+    if (typeof window !== 'undefined' && window.location) {
+      try {
+        return new URL('../salon/', window.location.href).href.split('?')[0].split('#')[0];
+      } catch (_) {}
+    }
+    return 'https://amitmohite078-bot.github.io/id1/salon/';
+  }
+
+  function buildSalonSyncUrl(tokenOrBooking, customBaseUrl) {
+    const token = typeof tokenOrBooking === 'string' ? tokenOrBooking : encodeBookingTransfer(tokenOrBooking);
+    if (!token) return '';
+    const base = customBaseUrl || resolveSalonBaseUrl();
+    return `${base}?import_booking=${encodeURIComponent(token)}`;
+  }
+
   return {
     KEYS,
     purgeLegacyDemoData,
@@ -1516,9 +1714,15 @@
 
     // Bookings / Orders
     createBooking,
+    listAllBookings,
     listBookingsForSalon,
     listBookingsForCustomer,
+    getOtherSalonsBookingSummary,
     updateBookingStatus,
+    encodeBookingTransfer,
+    decodeBookingTransfer,
+    importBookingToken,
+    buildSalonSyncUrl,
 
     // Customer
     registerOrLoginCustomer,

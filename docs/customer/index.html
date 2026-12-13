@@ -6,7 +6,7 @@
   <title>SalonBridge — Find Salons Near You & Book Slots</title>
   <meta name="description" content="Log in with your email and location to discover verified salons near you, browse live menus, and book real-time slots." />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="../shared-store.js?v=4"></script>
+  <script src="../shared-store.js?v=5"></script>
   <style>
     .glass-pearl {
       background: rgba(255, 255, 255, 0.90);
@@ -343,8 +343,8 @@
         <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 text-2xl font-bold shadow-sm">
           ✓
         </div>
-        <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-500/20">
-          Booking Sent to Salon Dashboard
+        <span id="confSyncSubtitle" class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-500/20">
+          Booking Confirmed & Synced to Salon Dashboard
         </span>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-zinc-900">Your Slot Is Booked!</h2>
         <div class="max-w-md mx-auto rounded-2xl bg-white/85 p-5 border border-zinc-200 text-left space-y-2 text-xs shadow-sm">
@@ -370,10 +370,13 @@
           </div>
         </div>
 
-        <div class="max-w-md mx-auto pt-2 flex flex-col sm:flex-row gap-2">
+        <div class="max-w-md mx-auto pt-2 flex flex-col sm:flex-row flex-wrap gap-2">
           <a id="waDirectBtn" href="#" target="_blank" class="flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-md hover:bg-emerald-700 flex items-center justify-center gap-1.5">
             <span>💬</span> WhatsApp Salon
           </a>
+          <button type="button" id="copySyncOrderBtn" onclick="copyOrderSyncLink()" class="flex-1 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-bold text-indigo-800 hover:bg-indigo-100">
+            📋 Copy Sync Link
+          </button>
           <button type="button" onclick="showMyBookingsView()" class="flex-1 btn-gloss-noir rounded-xl px-4 py-3 text-xs font-bold">
             View My Bookings →
           </button>
@@ -415,6 +418,7 @@
     let selectedSlotKey = '';
     let selectedSlotLabel = '';
     let pendingCustomerCoords = { lat: null, lng: null };
+    let lastBookingSyncUrl = '';
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -1064,11 +1068,19 @@
         document.getElementById('confSlot').innerText = `${booking.date} · ${booking.slotTime} (${booking.stylistName})`;
         document.getElementById('confTotal').innerText = `₹${booking.price}`;
 
+        lastBookingSyncUrl = Store.buildSalonSyncUrl(booking);
+        const syncSubEl = document.getElementById('confSyncSubtitle');
+        if (syncSubEl) {
+          syncSubEl.innerText = salon.hydratedFromQr
+            ? 'Saved on this device · Tap WhatsApp Salon or Copy Sync Link to deliver to the salon laptop/browser'
+            : '✓ Booking Confirmed & Synced Live to Salon Dashboard';
+        }
+
         const salonPhone = (salon.phone || '').replace(/[^0-9]/g, '');
         const waBtn = document.getElementById('waDirectBtn');
         if (salonPhone) {
           const msg = encodeURIComponent(
-            `Hi ${salon.name}! My name is ${custName} (${booking.customerPhone}). I booked ${booking.serviceName} (${booking.bookingCode}) for ${booking.date} at ${booking.slotTime} with ${booking.stylistName}.`,
+            `Hi ${salon.name}! My name is ${custName} (${booking.customerPhone}). I booked ${booking.serviceName} (${booking.bookingCode}) for ${booking.date} at ${booking.slotTime} with ${booking.stylistName}.\n\nSync to Salon Dashboard: ${lastBookingSyncUrl}`,
           );
           waBtn.href = `https://wa.me/${salonPhone}?text=${msg}`;
           waBtn.classList.remove('hidden');
@@ -1083,6 +1095,20 @@
         alert(err.message);
         renderCustomerSlots();
       }
+    }
+
+    function copyOrderSyncLink() {
+      if (!lastBookingSyncUrl) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastBookingSyncUrl).catch(() => {});
+      }
+      const btn = document.getElementById('copySyncOrderBtn');
+      if (btn) {
+        const orig = btn.innerText;
+        btn.innerText = '✓ Link Copied!';
+        setTimeout(() => { btn.innerText = orig; }, 2200);
+      }
+      showToast('✓ Booking sync link copied — open it in the Salon Dashboard browser if on another device.');
     }
 
     // -------------------------------------------------------------
