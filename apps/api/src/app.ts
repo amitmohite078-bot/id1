@@ -38,6 +38,7 @@ import { DiscoveryRepository } from './modules/customer/discovery.repository.js'
 import { BookingRepository } from './modules/customer/booking.repository.js';
 import { CustomerService } from './modules/customer/customer.service.js';
 import { registerCustomerRoutes } from './modules/customer/customer.routes.js';
+import { registerPaymentWebhookRoutes } from './modules/customer/payment-webhook.routes.js';
 import { MultiChannelNotificationDispatcher } from './lib/notification-dispatcher.js';
 import { SalonOpsRepository } from './modules/salon-ops/salon-ops.repository.js';
 import { SalonOpsService } from './modules/salon-ops/salon-ops.service.js';
@@ -190,6 +191,7 @@ export async function buildApp(deps: BuildAppDeps) {
     paymentProvider,
   );
   registerCustomerRoutes(app, customerService);
+  registerPaymentWebhookRoutes(app, customerService);
 
   const notifications = new MultiChannelNotificationDispatcher(deps.env, app.log);
   const salonOpsRepo = new SalonOpsRepository(deps.db);

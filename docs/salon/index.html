@@ -7,7 +7,7 @@
   <meta name="description" content="Log in with your salon credentials to manage stylists, live menu pricing, customer orders, booking slots, and generate your scannable QR code." />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-  <script src="../shared-store.js?v=5"></script>
+  <script src="../shared-store.js?v=6"></script>
   <style>
     .glass-pearl {
       background: rgba(255, 255, 255, 0.88);
@@ -198,6 +198,12 @@
           <label class="block font-semibold text-zinc-700 mb-1">Salon Specialties Tagline</label>
           <input id="gateTagline" type="text" placeholder="e.g. Precision Haircuts, Color & Botanical Spa"
             class="w-full rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900 shadow-sm" />
+        </div>
+
+        <div>
+          <label class="block font-semibold text-zinc-700 mb-1">Merchant UPI ID (Optional — enables per-booking Payment QR)</label>
+          <input id="gateUpiId" type="text" placeholder="e.g. salonname@okicici"
+            class="w-full rounded-xl border border-zinc-200 bg-white p-3 font-mono text-zinc-900 shadow-sm" />
         </div>
 
         <button type="submit" class="btn-gloss-noir w-full rounded-xl py-3 text-xs font-bold shadow-md flex items-center justify-center gap-2">
@@ -759,6 +765,10 @@
           <label class="block font-semibold text-zinc-700 mb-1">Tagline</label>
           <input id="editSalonTaglineInput" type="text" class="w-full rounded-xl border p-2.5 text-zinc-900" />
         </div>
+        <div>
+          <label class="block font-semibold text-zinc-700 mb-1">Merchant UPI ID (for Per-Booking Payment QRs)</label>
+          <input id="editSalonUpiInput" type="text" placeholder="e.g. salonname@okicici" class="w-full rounded-xl border p-2.5 font-mono text-zinc-900" />
+        </div>
       </div>
       <div class="flex gap-2 pt-2">
         <button type="button" onclick="saveSalonProfile()" class="btn-gloss-noir flex-1 rounded-xl py-2.5 text-xs font-bold">
@@ -1024,6 +1034,7 @@
           area: document.getElementById('gateArea').value,
           address: document.getElementById('gateAddress').value,
           tagline: document.getElementById('gateTagline').value,
+          upiId: document.getElementById('gateUpiId').value,
           lat: pendingGpsCoords.lat,
           lng: pendingGpsCoords.lng,
         });
@@ -1287,6 +1298,13 @@
         const phoneClean = (b.customerPhone || '').replace(/[^0-9]/g, '');
         const waText = encodeURIComponent(`Hi ${b.customerName}, your booking ${b.bookingCode} for ${b.serviceName} at ${salon.name} (${b.date} · ${b.slotTime}) is ready!`);
         const waLink = phoneClean ? `<a href="https://wa.me/${phoneClean}?text=${waText}" target="_blank" class="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">💬 WhatsApp</a>` : '';
+        const payBadge = b.paymentStatus === 'paid_verified'
+          ? `<span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-500/20">💳 Paid${b.paymentRef ? ' · ' + escapeHtml(b.paymentRef) : ''}</span>`
+          : b.paymentStatus === 'paid_reported'
+            ? `<span class="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-bold text-indigo-700 border border-indigo-500/20">💳 UTR Submitted${b.paymentRef ? ': ' + escapeHtml(b.paymentRef) : ''}</span>`
+            : b.paymentStatus === 'pending_qr'
+              ? `<span class="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-500/20">📱 Awaiting QR Pay</span>`
+              : '';
 
         card.innerHTML = `
           <div class="space-y-1">
@@ -1294,16 +1312,18 @@
               <span class="font-mono text-[11px] font-bold bg-zinc-100 px-2 py-0.5 rounded">${b.bookingCode}</span>
               <h4 class="font-bold text-sm text-zinc-900">${escapeHtml(b.customerName)}</h4>
               ${statusBadges[b.status] || statusBadges.confirmed}
+              ${payBadge}
               <span class="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">${escapeHtml(b.desk || 'Online Portal')}</span>
             </div>
             <p class="text-xs text-zinc-700">
               <strong>${escapeHtml(b.serviceName)}</strong> (₹${b.price}) · Stylist: <strong>${escapeHtml(b.stylistName)}</strong> · ${b.date} at <strong>${escapeHtml(b.slotTime)}</strong>
             </p>
             <p class="text-[11px] text-zinc-400 font-mono">
-              ${b.customerEmail ? b.customerEmail + ' · ' : ''}${escapeHtml(b.customerPhone || 'No phone')} · ${escapeHtml(b.paymentMode)}
+              ${b.customerEmail ? b.customerEmail + ' · ' : ''}${escapeHtml(b.customerPhone || 'No phone')} · ${escapeHtml(b.paymentMode)}${b.paymentQrId ? ' · QR ' + escapeHtml(b.paymentQrId) : ''}
             </p>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
+            ${(b.paymentStatus === 'pending_qr' || b.paymentStatus === 'paid_reported') ? `<button type="button" onclick="markBookingPaid('${b.id}')" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100">💳 Verify Paid</button>` : ''}
             ${(b.status === 'confirmed' || b.status === 'waiting') ? `<button type="button" onclick="changeBookingStatus('${b.id}', 'in-chair')" class="btn-gloss-noir rounded-xl px-3 py-1.5 text-xs font-bold">Start / Call to Chair →</button>` : ''}
             ${b.status === 'in-chair' ? `<button type="button" onclick="changeBookingStatus('${b.id}', 'completed')" class="rounded-xl bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold hover:bg-emerald-800">✓ Complete</button>` : ''}
             ${(b.status !== 'completed' && b.status !== 'cancelled' && b.status !== 'no-show') ? `
@@ -1326,6 +1346,12 @@
       renderOrdersAndMetrics();
       renderSlotsManager();
       showToast(`✓ Order updated to "${status}".`);
+    }
+
+    function markBookingPaid(id) {
+      Store.updateBookingPayment(id, { paymentStatus: 'paid_verified' });
+      renderOrdersAndMetrics();
+      showToast('✓ Payment marked as verified.');
     }
 
     // -------------------------------------------------------------
@@ -1713,6 +1739,7 @@
       document.getElementById('editSalonPhoneInput').value = salon.phone || '';
       document.getElementById('editSalonGenderSelect').value = salon.genderFocus || 'unisex';
       document.getElementById('editSalonTaglineInput').value = salon.tagline || '';
+      document.getElementById('editSalonUpiInput').value = salon.upiId || '';
       document.getElementById('editSalonModal').classList.remove('hidden');
     }
 
@@ -1732,6 +1759,7 @@
         phone: document.getElementById('editSalonPhoneInput').value,
         genderFocus: document.getElementById('editSalonGenderSelect').value,
         tagline: document.getElementById('editSalonTaglineInput').value,
+        upiId: document.getElementById('editSalonUpiInput').value,
         lat: pendingGpsCoords.lat ?? salon.lat,
         lng: pendingGpsCoords.lng ?? salon.lng,
       });

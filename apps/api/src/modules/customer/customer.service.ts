@@ -134,8 +134,11 @@ export class CustomerService {
     }
 
     let paymentOrder = null;
+    let paymentQr = null;
     if (input.paymentMode === 'online') {
       const salonTransferAmountPaise = Math.max(0, totalAmountPaise - commissionPaise);
+      const closeByEpochSeconds = Math.floor((Date.now() + 7 * 60 * 1000) / 1000);
+
       paymentOrder = await this.paymentProvider.createOrder({
         amountPaise: totalAmountPaise,
         currency: 'INR',
@@ -144,17 +147,128 @@ export class CustomerService {
         salonTransferAmountPaise,
       });
 
+      paymentQr = await this.paymentProvider.createDynamicQr({
+        amountPaise: totalAmountPaise,
+        currency: 'INR',
+        bookingId: booking.id,
+        bookingCode: booking.bookingCode,
+        salonName: salon.name,
+        customerId,
+        closeByEpochSeconds,
+        description: `SalonBridge ${booking.bookingCode}`,
+      });
+
       await this.bookingRepo.recordPayment({
         bookingId: booking.id,
         salonId: salon.id,
-        provider: paymentOrder.provider,
-        providerOrderId: paymentOrder.providerOrderId,
+        provider: paymentQr.provider,
+        providerOrderId: paymentQr.providerQrId,
         amountPaise: totalAmountPaise,
         status: 'created',
+        rawPayload: {
+          orderId: paymentOrder.providerOrderId,
+          qrId: paymentQr.providerQrId,
+          closeBy: paymentQr.closeBy,
+        },
       });
     }
 
-    return { booking, paymentOrder };
+    return { booking, paymentOrder, paymentQr };
+  }
+
+  async getBookingPaymentStatus(customerId: string, bookingId: string) {
+    const booking = await this.bookingRepo.getCustomerBookingById(customerId, bookingId);
+    if (!booking) {
+      throw new AppError(404, ErrorCode.NOT_FOUND, 'Booking not found');
+    }
+
+    const payment = await this.bookingRepo.findPaymentByBookingId(bookingId);
+    return {
+      bookingId: booking.id,
+      bookingCode: booking.bookingCode,
+      bookingStatus: booking.status,
+      paymentStatus: payment?.status ?? (booking.paymentMode === 'pay_at_salon' ? 'pay_at_salon' : 'none'),
+      amountPaise: booking.totalAmountPaise,
+      providerQrId: payment?.providerOrderId ?? null,
+      confirmedAt: booking.status === 'confirmed' ? booking.updatedAt : null,
+    };
+  }
+
+  async handlePaymentWebhook(rawBody: string, signature: string) {
+    if (!signature || !this.paymentProvider.verifyWebhookSignature(rawBody, signature)) {
+      throw new AppError(401, ErrorCode.UNAUTHORIZED, 'Invalid payment webhook signature');
+    }
+
+    let payload: {
+      event?: string;
+      payload?: {
+        qr_code?: { entity?: { id?: string; notes?: Record<string, string> } };
+        payment?: { entity?: { id?: string; order_id?: string; amount?: number; notes?: Record<string, string> } };
+      };
+    };
+
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      throw new AppError(400, ErrorCode.VALIDATION_ERROR, 'Invalid JSON webhook body');
+    }
+
+    const eventName = payload.event ?? '';
+    if (eventName !== 'qr_code.credited' && eventName !== 'payment.captured') {
+      return { received: true, processed: false, event: eventName };
+    }
+
+    const qrEntity = payload.payload?.qr_code?.entity;
+    const paymentEntity = payload.payload?.payment?.entity;
+    const providerPaymentId = paymentEntity?.id ?? `pay_${Date.now()}`;
+    const providerRef = qrEntity?.id || paymentEntity?.order_id;
+    const notesBookingId = qrEntity?.notes?.bookingId || paymentEntity?.notes?.bookingId;
+
+    let payment = providerRef ? await this.bookingRepo.findPaymentByProviderRef(providerRef) : null;
+    if (!payment && notesBookingId) {
+      payment = await this.bookingRepo.findPaymentByBookingId(notesBookingId);
+    }
+
+    if (!payment) {
+      return { received: true, processed: false, reason: 'payment_not_found' };
+    }
+
+    const result = await this.bookingRepo.confirmPaymentAndBooking({
+      paymentId: payment.id,
+      bookingId: payment.bookingId,
+      providerPaymentId,
+      rawPayload: payload,
+    });
+
+    if (!result) {
+      return { received: true, processed: false, reason: 'booking_not_found' };
+    }
+
+    if (result.slotConflict) {
+      const refund = await this.paymentProvider.initiateRefund(providerPaymentId, payment.amountPaise);
+      await this.bookingRepo.markPaymentRefunded({
+        paymentId: payment.id,
+        bookingId: payment.bookingId,
+        providerRefundId: refund.providerRefundId,
+        amountPaise: payment.amountPaise,
+        reason: 'Auto-refunded: slot expired before payment confirmation',
+      });
+      return {
+        received: true,
+        processed: true,
+        refundedDueToConflict: true,
+        bookingId: payment.bookingId,
+        bookingStatus: 'cancelled',
+      };
+    }
+
+    return {
+      received: true,
+      processed: true,
+      alreadyConfirmed: result.alreadyConfirmed,
+      bookingId: payment.bookingId,
+      bookingStatus: result.booking.status,
+    };
   }
 
   async listBookings(customerId: string) {

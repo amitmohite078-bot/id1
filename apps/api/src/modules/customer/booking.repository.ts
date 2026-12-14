@@ -4,6 +4,7 @@ import {
   eq,
   gt,
   inArray,
+  lt,
   sql,
   bookings,
   bookingItems,
@@ -258,11 +259,195 @@ export class BookingRepository {
     provider: string;
     providerOrderId?: string;
     providerPaymentId?: string;
+    providerTransferId?: string;
     amountPaise: number;
     status: string;
+    rawPayload?: unknown;
   }) {
     const [p] = await this.db.insert(payments).values(input).returning();
     return p!;
+  }
+
+  async findPaymentByBookingId(bookingId: string) {
+    const [payment] = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.bookingId, bookingId))
+      .orderBy(desc(payments.createdAt))
+      .limit(1);
+    return payment ?? null;
+  }
+
+  async findPaymentByProviderRef(providerOrderOrQrId: string) {
+    const [payment] = await this.db
+      .select()
+      .from(payments)
+      .where(eq(payments.providerOrderId, providerOrderOrQrId))
+      .orderBy(desc(payments.createdAt))
+      .limit(1);
+    return payment ?? null;
+  }
+
+  async confirmPaymentAndBooking(input: {
+    paymentId: string;
+    bookingId: string;
+    providerPaymentId: string;
+    rawPayload?: unknown;
+  }) {
+    return this.db.transaction(async (tx) => {
+      const [payment] = await tx
+        .select()
+        .from(payments)
+        .where(eq(payments.id, input.paymentId))
+        .limit(1);
+      const [booking] = await tx
+        .select()
+        .from(bookings)
+        .where(eq(bookings.id, input.bookingId))
+        .limit(1);
+
+      if (!payment || !booking) {
+        return null;
+      }
+
+      if (payment.status === 'captured' || booking.status === 'confirmed') {
+        return { alreadyConfirmed: true, slotConflict: false, booking, payment };
+      }
+
+      let hasSlotConflict = booking.status === 'cancelled' || booking.status === 'expired';
+
+      if (!hasSlotConflict) {
+        const items = await tx
+          .select()
+          .from(bookingItems)
+          .where(eq(bookingItems.bookingId, booking.id));
+
+        for (const item of items) {
+          const conflicting = await tx
+            .select({ id: bookingItems.id })
+            .from(bookingItems)
+            .innerJoin(bookings, eq(bookingItems.bookingId, bookings.id))
+            .where(
+              and(
+                eq(bookingItems.salonId, booking.salonId),
+                item.staffId ? eq(bookingItems.staffId, item.staffId) : sql`true`,
+                sql`${bookings.id} != ${booking.id}`,
+                inArray(bookings.status, ['confirmed', 'in_progress']),
+                sql`${bookingItems.startAt} < ${item.endAt} AND ${bookingItems.endAt} > ${item.startAt}`,
+              ),
+            )
+            .limit(1);
+
+          if (conflicting.length > 0) {
+            hasSlotConflict = true;
+            break;
+          }
+        }
+      }
+
+      if (hasSlotConflict) {
+        await tx
+          .update(payments)
+          .set({
+            providerPaymentId: input.providerPaymentId,
+            rawPayload: input.rawPayload ?? payment.rawPayload,
+            updatedAt: new Date(),
+          })
+          .where(eq(payments.id, payment.id));
+
+        return { alreadyConfirmed: false, slotConflict: true, booking, payment };
+      }
+
+      const [updatedPayment] = await tx
+        .update(payments)
+        .set({
+          status: 'captured',
+          providerPaymentId: input.providerPaymentId,
+          rawPayload: input.rawPayload ?? payment.rawPayload,
+          updatedAt: new Date(),
+        })
+        .where(eq(payments.id, payment.id))
+        .returning();
+
+      const [updatedBooking] = await tx
+        .update(bookings)
+        .set({
+          status: 'confirmed',
+          updatedAt: new Date(),
+        })
+        .where(eq(bookings.id, booking.id))
+        .returning();
+
+      return {
+        alreadyConfirmed: false,
+        slotConflict: false,
+        booking: updatedBooking ?? booking,
+        payment: updatedPayment ?? payment,
+      };
+    });
+  }
+
+  async markPaymentRefunded(input: {
+    paymentId: string;
+    bookingId: string;
+    providerRefundId: string;
+    amountPaise: number;
+    reason: string;
+  }) {
+    return this.db.transaction(async (tx) => {
+      await tx
+        .update(payments)
+        .set({ status: 'refunded', updatedAt: new Date() })
+        .where(eq(payments.id, input.paymentId));
+
+      await tx
+        .update(bookings)
+        .set({
+          status: 'cancelled',
+          cancellationReason: input.reason,
+          cancelledAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(bookings.id, input.bookingId));
+
+      const [refund] = await tx
+        .insert(refunds)
+        .values({
+          paymentId: input.paymentId,
+          bookingId: input.bookingId,
+          providerRefundId: input.providerRefundId,
+          amountPaise: input.amountPaise,
+          reason: input.reason,
+          status: 'processed',
+        })
+        .returning();
+
+      return refund!;
+    });
+  }
+
+  async expireStalePendingBookings(cutoff: Date) {
+    const stale = await this.db
+      .update(bookings)
+      .set({ status: 'expired', updatedAt: new Date() })
+      .where(and(eq(bookings.status, 'pending_payment'), lt(bookings.createdAt, cutoff)))
+      .returning({ id: bookings.id });
+
+    if (stale.length > 0) {
+      await this.db
+        .update(payments)
+        .set({ status: 'expired', updatedAt: new Date() })
+        .where(
+          and(
+            inArray(
+              payments.bookingId,
+              stale.map((b) => b.id),
+            ),
+            eq(payments.status, 'created'),
+          ),
+        );
+    }
+    return stale.length;
   }
 
   async recordRefund(input: {

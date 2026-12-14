@@ -27,6 +27,25 @@ interface SalonDetail {
   reviews: Array<{ id: string; rating: number; comment: string; createdAt: string }>;
 }
 
+interface DynamicQrState {
+  provider: string;
+  providerQrId: string;
+  qrImageUrl: string;
+  qrPayloadString?: string;
+  amountPaise: number;
+  currency: string;
+  closeBy: number;
+  usage: 'single_use';
+  status: string;
+}
+
+interface PendingBookingInfo {
+  id: string;
+  bookingCode: string;
+  totalAmountPaise: number;
+  status: string;
+}
+
 export default function SalonDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const [data, setData] = useState<SalonDetail | null>(null);
@@ -37,11 +56,60 @@ export default function SalonDetailPage({ params }: { params: Promise<{ slug: st
   const [holdId, setHoldId] = useState<string | null>(null);
   const [holdExpiresAt, setHoldExpiresAt] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState<string | null>(null);
+  const [pendingBooking, setPendingBooking] = useState<PendingBookingInfo | null>(null);
+  const [paymentQr, setPaymentQr] = useState<DynamicQrState | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     apiFetch<SalonDetail>(`/api/v1/public/salons/${slug}`).then(setData).catch(() => {});
   }, [slug]);
+
+  useEffect(() => {
+    if (!pendingBooking || !paymentQr) return;
+
+    const updateTimer = () => {
+      const rem = Math.max(0, paymentQr.closeBy - Math.floor(Date.now() / 1000));
+      setSecondsLeft(rem);
+    };
+    updateTimer();
+    const timerId = setInterval(updateTimer, 1000);
+
+    const pollId = setInterval(async () => {
+      try {
+        const st = await apiFetch<{
+          bookingId: string;
+          bookingCode: string;
+          bookingStatus: string;
+          paymentStatus: string;
+          amountPaise: number;
+        }>(`/api/v1/customer/bookings/${pendingBooking.id}/payment-status`);
+
+        if (st.bookingStatus === 'confirmed' || st.paymentStatus === 'captured') {
+          setBookingSuccess(
+            `Payment received & booking confirmed! Code: ${st.bookingCode} (Paid: ₹${(st.amountPaise / 100).toFixed(0)})`,
+          );
+          setPaymentQr(null);
+          setPendingBooking(null);
+        } else if (st.bookingStatus === 'cancelled' || st.bookingStatus === 'expired' || st.paymentStatus === 'refunded') {
+          setError(
+            st.paymentStatus === 'refunded'
+              ? `Slot expired before confirmation; payment for ${st.bookingCode} was automatically refunded.`
+              : `Payment QR for ${st.bookingCode} expired. Please select a slot again.`,
+          );
+          setPaymentQr(null);
+          setPendingBooking(null);
+        }
+      } catch {
+        // Ignore transient network poll error and retry next tick.
+      }
+    }, 3000);
+
+    return () => {
+      clearInterval(timerId);
+      clearInterval(pollId);
+    };
+  }, [pendingBooking, paymentQr]);
 
   function toggleService(id: string) {
     setSelectedServices((prev) =>
@@ -89,10 +157,12 @@ export default function SalonDetailPage({ params }: { params: Promise<{ slug: st
   async function handleConfirmBooking(paymentMode: 'online' | 'pay_at_salon') {
     if (!data || !selectedSlot) return;
     setError(null);
+    setBookingSuccess(null);
     try {
       const res = await apiFetch<{
-        booking: { bookingCode: string; totalAmountPaise: number; status: string };
+        booking: { id: string; bookingCode: string; totalAmountPaise: number; status: string };
         paymentOrder: { providerOrderId: string; keyId: string } | null;
+        paymentQr: DynamicQrState | null;
       }>('/api/v1/customer/bookings', {
         method: 'POST',
         body: JSON.stringify({
@@ -104,9 +174,16 @@ export default function SalonDetailPage({ params }: { params: Promise<{ slug: st
         }),
       });
 
-      setBookingSuccess(
-        `Booking confirmed! Code: ${res.booking.bookingCode} (Amount: ₹${(res.booking.totalAmountPaise / 100).toFixed(0)})`,
-      );
+      if (paymentMode === 'online' && res.paymentQr) {
+        setPendingBooking(res.booking);
+        setPaymentQr(res.paymentQr);
+      } else {
+        setPendingBooking(null);
+        setPaymentQr(null);
+        setBookingSuccess(
+          `Booking confirmed! Code: ${res.booking.bookingCode} (Amount: ₹${(res.booking.totalAmountPaise / 100).toFixed(0)})`,
+        );
+      }
     } catch (err) {
       setError((err as Error).message);
     }
@@ -152,6 +229,40 @@ export default function SalonDetailPage({ params }: { params: Promise<{ slug: st
           <p className="rounded-lg bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
             {bookingSuccess}
           </p>
+        )}
+        {paymentQr && pendingBooking && (
+          <div className="rounded-2xl border-2 border-zinc-900 bg-white p-6 shadow-lg">
+            <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+              <div className="shrink-0 rounded-xl border border-zinc-200 bg-zinc-50 p-2">
+                <img
+                  src={paymentQr.qrImageUrl}
+                  alt={`Payment QR for ${pendingBooking.bookingCode}`}
+                  className="h-44 w-44 object-contain"
+                />
+              </div>
+              <div className="space-y-2 text-sm">
+                <span className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                  Single-Use Dynamic Payment QR · Expires in {Math.floor(secondsLeft / 60)}:
+                  {String(secondsLeft % 60).padStart(2, '0')}
+                </span>
+                <h3 className="text-lg font-bold text-zinc-900">
+                  Scan to Pay ₹{(paymentQr.amountPaise / 100).toFixed(0)} for {pendingBooking.bookingCode}
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  QR ID: <span className="font-mono">{paymentQr.providerQrId}</span> · Checking confirmation
+                  automatically every 3 seconds...
+                </p>
+                {paymentQr.qrPayloadString?.startsWith('upi://') && (
+                  <a
+                    href={paymentQr.qrPayloadString}
+                    className="inline-block rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
+                  >
+                    Open in UPI App →
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
         <div className="grid gap-6 md:grid-cols-3">

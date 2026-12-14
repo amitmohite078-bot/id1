@@ -97,6 +97,19 @@ export function registerCustomerRoutes(app: FastifyInstance, customerService: Cu
     },
   });
 
+  server.get('/api/v1/customer/bookings/:id/payment-status', {
+    preHandler: [requireRoles(RoleName.CUSTOMER)],
+    schema: {
+      tags: ['Customer Bookings'],
+      summary: 'Poll live booking payment & confirmation status for dynamic QR checkout',
+      params: BookingIdParam,
+    },
+    handler: async (request) => {
+      const data = await customerService.getBookingPaymentStatus(request.user.sub, request.params.id);
+      return { data };
+    },
+  });
+
   server.post('/api/v1/customer/bookings/:id/cancel', {
     preHandler: [requireRoles(RoleName.CUSTOMER)],
     schema: {
