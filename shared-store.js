@@ -382,6 +382,7 @@
     const ownerName = String(input.ownerName || input.manager || '').trim() || 'Salon Owner';
     const genderFocus = input.genderFocus || input.gender || 'unisex';
     const tagline = String(input.tagline || '').trim() || 'Hair, grooming & beauty services';
+    const upiId = String(input.upiId || '').trim();
 
     if (name.length < 2) throw new Error('Salon business name is required.');
     if (!email || !email.includes('@') || !email.includes('.')) {
@@ -431,6 +432,7 @@
       lng: typeof input.lng === 'number' && Number.isFinite(input.lng) ? input.lng : null,
       genderFocus,
       tagline,
+      upiId,
       badge: 'Verified Partner',
       status: 'active',
       rating: '5.0',
@@ -556,6 +558,7 @@
       lng: updates.lng !== undefined ? updates.lng : salon.lng,
       genderFocus: updates.genderFocus !== undefined ? updates.genderFocus : salon.genderFocus,
       tagline: updates.tagline !== undefined ? String(updates.tagline).trim() : salon.tagline,
+      upiId: updates.upiId !== undefined ? String(updates.upiId).trim() : salon.upiId || '',
       updatedAt: Date.now(),
     };
 
@@ -939,6 +942,11 @@
     const serviceNames = services.map((s) => s.name).join(' + ') || input.serviceName || 'Salon Service';
     const totalDurationMins = services.reduce((sum, s) => sum + (parseDurationMinutes(s.durationMinutes || s.durationText) || 30), 0);
 
+    const price = totalAmount || Number(input.price) || 0;
+    const paymentMode = input.paymentMode || 'Pay at Salon Desk';
+    const isOnlinePayment = String(paymentMode).toLowerCase().includes('online') || String(paymentMode).toLowerCase().includes('upi');
+    const paymentQrId = isOnlinePayment ? `pqr_${bookingCode}` : '';
+
     const record = {
       id: 'bk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       bookingCode,
@@ -951,13 +959,16 @@
       serviceIds: services.map((s) => s.id),
       serviceName: serviceNames,
       durationText: `${totalDurationMins || 30} mins`,
-      price: totalAmount || Number(input.price) || 0,
+      price,
       stylistName,
       date,
       slotKey,
       slotTime,
       mode,
-      paymentMode: input.paymentMode || 'Pay at Salon Desk',
+      paymentMode,
+      paymentStatus: isOnlinePayment ? 'pending_qr' : 'pay_at_salon',
+      paymentQrId,
+      paymentRef: '',
       desk: input.desk || 'Online Portal',
       status: mode === 'walkin' ? 'waiting' : 'confirmed',
       createdAt: new Date().toISOString(),
@@ -1269,6 +1280,7 @@
         .slice(0, 10)
         .map((st) => [st.name.slice(0, 32), (st.role || 'Stylist').slice(0, 30), st.status || 'available']),
       salon.updatedAt || Date.now(),
+      salon.upiId || '',
     ];
 
     let encoded = utf8ToBase64Url(JSON.stringify(makeArr(20, true)));
@@ -1334,6 +1346,7 @@
             }))
           : [],
         updatedAt: Number(arr[15]) || Date.now(),
+        upiId: String(arr[16] || ''),
         hydratedFromQr: true,
       };
     } catch (_) {
@@ -1578,6 +1591,9 @@
       booking.desk || 'Online Portal',
       booking.status || 'confirmed',
       booking.createdAt || new Date().toISOString(),
+      booking.paymentStatus || 'pay_at_salon',
+      booking.paymentRef || '',
+      booking.paymentQrId || '',
     ];
     return utf8ToBase64Url(JSON.stringify(arr));
   }
@@ -1619,11 +1635,58 @@
         desk: String(arr[17] || 'Cross-Device Sync'),
         status: String(arr[18] || 'confirmed'),
         createdAt: String(arr[19] || new Date().toISOString()),
+        paymentStatus: String(arr[20] || 'pay_at_salon'),
+        paymentRef: String(arr[21] || ''),
+        paymentQrId: String(arr[22] || ''),
         importedCrossDevice: true,
       };
     } catch (_) {
       return null;
     }
+  }
+
+  function updateBookingPayment(bookingId, patch) {
+    const list = readBookingsList();
+    let updated = null;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id === bookingId) {
+        list[i] = {
+          ...list[i],
+          paymentStatus: patch.paymentStatus || list[i].paymentStatus || 'paid_reported',
+          paymentRef: patch.paymentRef !== undefined ? String(patch.paymentRef).trim() : list[i].paymentRef || '',
+          updatedAt: new Date().toISOString(),
+        };
+        updated = list[i];
+        break;
+      }
+    }
+    if (!updated) return null;
+    writeBookingsList(list);
+    appendAuditLog('BOOKING_PAYMENT_UPDATED', `${updated.bookingCode} -> ${updated.paymentStatus}`, 'payment', {
+      salonSlug: updated.salonSlug,
+      paymentRef: updated.paymentRef,
+    });
+    emitSync('BOOKINGS_UPDATED', { salonSlug: updated.salonSlug, bookingId });
+    return updated;
+  }
+
+  function buildBookingPaymentUri(booking, salon) {
+    if (!booking) return { hasMerchantUpi: false, qrPayload: '', upiLink: '' };
+    const upiId = String((salon && salon.upiId) || '').trim();
+    const amount = Number(booking.price || 0).toFixed(2);
+    const note = `${booking.bookingCode} ${booking.serviceName || 'Salon Booking'}`.slice(0, 50);
+    if (upiId && upiId.includes('@')) {
+      const upiLink =
+        `upi://pay?pa=${encodeURIComponent(upiId)}` +
+        `&pn=${encodeURIComponent((salon && salon.name) || booking.salonName || 'SalonBridge')}` +
+        `&am=${encodeURIComponent(amount)}` +
+        `&cu=INR` +
+        `&tr=${encodeURIComponent(booking.bookingCode)}` +
+        `&tn=${encodeURIComponent(note)}`;
+      return { hasMerchantUpi: true, qrPayload: upiLink, upiLink };
+    }
+    const fallbackPayload = `SALONBRIDGE_PAY|${booking.bookingCode}|${booking.salonSlug}|INR|${amount}|${booking.paymentQrId || ''}`;
+    return { hasMerchantUpi: false, qrPayload: fallbackPayload, upiLink: '' };
   }
 
   function importBookingToken(rawOrUrl) {
@@ -1719,6 +1782,8 @@
     listBookingsForCustomer,
     getOtherSalonsBookingSummary,
     updateBookingStatus,
+    updateBookingPayment,
+    buildBookingPaymentUri,
     encodeBookingTransfer,
     decodeBookingTransfer,
     importBookingToken,

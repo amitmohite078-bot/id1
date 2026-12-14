@@ -6,7 +6,8 @@
   <title>SalonBridge — Find Salons Near You & Book Slots</title>
   <meta name="description" content="Log in with your email and location to discover verified salons near you, browse live menus, and book real-time slots." />
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="../shared-store.js?v=5"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="../shared-store.js?v=6"></script>
   <style>
     .glass-pearl {
       background: rgba(255, 255, 255, 0.90);
@@ -316,7 +317,7 @@
                 <label class="block text-[11px] font-semibold text-zinc-600 mb-1">Payment Mode:</label>
                 <select id="paymentPref" class="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 font-semibold text-zinc-800">
                   <option value="Pay at Salon Desk">Pay at Salon Desk (UPI / Cash)</option>
-                  <option value="Pay Online (Prepaid)">Pay Online (UPI / Card)</option>
+                  <option value="Pay Online (UPI QR)">Pay Online (Unique Booking UPI QR)</option>
                 </select>
               </div>
             </div>
@@ -370,6 +371,33 @@
           </div>
         </div>
 
+        <div id="paymentQrCard" class="hidden max-w-md mx-auto rounded-2xl border-2 border-indigo-200 bg-indigo-50/70 p-5 text-left space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-bold text-white uppercase">
+              Unique Per-Order Payment QR
+            </span>
+            <span id="paymentQrIdBadge" class="font-mono text-[10px] text-indigo-800 font-bold"></span>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center gap-4">
+            <div id="bookingPaymentQr" class="rounded-xl bg-white p-2 border border-indigo-100 shadow-xs shrink-0"></div>
+            <div class="space-y-1.5 text-xs">
+              <p class="font-bold text-zinc-900" id="paymentQrTitle">Scan & Pay</p>
+              <p class="text-[11px] text-zinc-600" id="paymentQrHint">Amount & booking code are locked inside this QR.</p>
+              <a id="paymentUpiOpenBtn" href="#" class="hidden inline-block rounded-lg bg-zinc-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-zinc-800">
+                Open in UPI App →
+              </a>
+            </div>
+          </div>
+          <div class="flex gap-2 pt-1 border-t border-indigo-200/70 text-xs">
+            <input id="customerPaymentRefInput" type="text" placeholder="Optional UTR / UPI Ref ID after paying"
+              class="flex-1 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono text-zinc-900" />
+            <button type="button" onclick="submitCustomerPaymentRef()" class="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+              ✓ I Paid
+            </button>
+          </div>
+          <p id="customerPaymentRefStatus" class="hidden text-[11px] font-semibold text-emerald-700"></p>
+        </div>
+
         <div class="max-w-md mx-auto pt-2 flex flex-col sm:flex-row flex-wrap gap-2">
           <a id="waDirectBtn" href="#" target="_blank" class="flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-md hover:bg-emerald-700 flex items-center justify-center gap-1.5">
             <span>💬</span> WhatsApp Salon
@@ -419,6 +447,8 @@
     let selectedSlotLabel = '';
     let pendingCustomerCoords = { lat: null, lng: null };
     let lastBookingSyncUrl = '';
+    let lastConfirmedBookingId = '';
+    let lastConfirmedSalonSlug = '';
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -1068,7 +1098,10 @@
         document.getElementById('confSlot').innerText = `${booking.date} · ${booking.slotTime} (${booking.stylistName})`;
         document.getElementById('confTotal').innerText = `₹${booking.price}`;
 
+        lastConfirmedBookingId = booking.id;
+        lastConfirmedSalonSlug = salon.slug;
         lastBookingSyncUrl = Store.buildSalonSyncUrl(booking);
+        renderBookingPaymentQr(booking, salon);
         const syncSubEl = document.getElementById('confSyncSubtitle');
         if (syncSubEl) {
           syncSubEl.innerText = salon.hydratedFromQr
@@ -1095,6 +1128,84 @@
         alert(err.message);
         renderCustomerSlots();
       }
+    }
+
+    function renderBookingPaymentQr(booking, salon) {
+      const card = document.getElementById('paymentQrCard');
+      const qrEl = document.getElementById('bookingPaymentQr');
+      const idBadge = document.getElementById('paymentQrIdBadge');
+      const titleEl = document.getElementById('paymentQrTitle');
+      const hintEl = document.getElementById('paymentQrHint');
+      const upiBtn = document.getElementById('paymentUpiOpenBtn');
+      const refInput = document.getElementById('customerPaymentRefInput');
+      const refStatus = document.getElementById('customerPaymentRefStatus');
+      if (!card || !qrEl) return;
+
+      if (booking.paymentStatus !== 'pending_qr') {
+        card.classList.add('hidden');
+        return;
+      }
+
+      const uriData = Store.buildBookingPaymentUri(booking, salon);
+      idBadge.innerText = booking.paymentQrId || booking.bookingCode;
+      titleEl.innerText = `Scan to Pay ₹${booking.price} (${booking.bookingCode})`;
+      if (refInput) refInput.value = '';
+      if (refStatus) {
+        refStatus.classList.add('hidden');
+        refStatus.innerText = '';
+      }
+
+      if (uriData.hasMerchantUpi) {
+        hintEl.innerText = `Pay directly to ${salon.upiId} with ref ${booking.bookingCode}, then enter your UTR/Ref below.`;
+        upiBtn.href = uriData.upiLink;
+        upiBtn.classList.remove('hidden');
+      } else {
+        hintEl.innerText = 'Unique payment QR for this booking (add Salon UPI ID in Partner Edit Profile to enable direct GPay/PhonePe scan).';
+        upiBtn.classList.add('hidden');
+      }
+
+      qrEl.innerHTML = '';
+      if (typeof window.qrcode === 'function' && uriData.qrPayload) {
+        try {
+          const qr = window.qrcode(0, 'M');
+          qr.addData(uriData.qrPayload);
+          qr.make();
+          const img = document.createElement('img');
+          img.src = qr.createDataURL(4, 3);
+          img.alt = `Payment QR ${booking.bookingCode}`;
+          img.className = 'h-32 w-32 object-contain';
+          qrEl.appendChild(img);
+        } catch (_) {
+          qrEl.innerText = booking.bookingCode;
+        }
+      }
+      card.classList.remove('hidden');
+    }
+
+    function submitCustomerPaymentRef() {
+      if (!lastConfirmedBookingId) return;
+      const ref = (document.getElementById('customerPaymentRefInput')?.value || '').trim();
+      const updated = Store.updateBookingPayment(lastConfirmedBookingId, {
+        paymentStatus: 'paid_reported',
+        paymentRef: ref || 'UPI-PAID',
+      });
+      if (!updated) return;
+      lastBookingSyncUrl = Store.buildSalonSyncUrl(updated);
+      const salon = Store.getSalonBySlug(lastConfirmedSalonSlug);
+      const salonPhone = (salon?.phone || '').replace(/[^0-9]/g, '');
+      const waBtn = document.getElementById('waDirectBtn');
+      if (salonPhone && waBtn) {
+        const msg = encodeURIComponent(
+          `Hi ${salon.name}! My name is ${updated.customerName} (${updated.customerPhone}). Paid ₹${updated.price} for ${updated.serviceName} (${updated.bookingCode}, UTR: ${updated.paymentRef}) for ${updated.date} at ${updated.slotTime}.\n\nSync to Salon Dashboard: ${lastBookingSyncUrl}`,
+        );
+        waBtn.href = `https://wa.me/${salonPhone}?text=${msg}`;
+      }
+      const refStatus = document.getElementById('customerPaymentRefStatus');
+      if (refStatus) {
+        refStatus.innerText = `✓ Payment reference "${updated.paymentRef}" saved & sent to Salon Dashboard!`;
+        refStatus.classList.remove('hidden');
+      }
+      showToast('✓ Payment reference updated on your booking.');
     }
 
     function copyOrderSyncLink() {
