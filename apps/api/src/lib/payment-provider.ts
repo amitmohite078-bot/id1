@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
+import Razorpay from 'razorpay';
 import type { AppEnv } from '../config/env.js';
 
 export interface CreateOrderInput {
@@ -41,25 +42,63 @@ export interface DynamicQrResult {
   status: string;
 }
 
+export function verifyRazorpayStandardSignature(
+  orderId: string,
+  paymentId: string,
+  signature: string,
+  keySecret: string,
+): boolean {
+  if (!orderId || !paymentId || !signature || !keySecret) return false;
+  const expected = crypto
+    .createHmac('sha256', keySecret)
+    .update(`${orderId}|${paymentId}`)
+    .digest('hex');
+  const bufA = Buffer.from(expected);
+  const bufB = Buffer.from(signature);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export interface PaymentProvider {
   createOrder(input: CreateOrderInput): Promise<PaymentOrderResult>;
   createDynamicQr(input: CreateDynamicQrInput): Promise<DynamicQrResult>;
   closeDynamicQr?(providerQrId: string): Promise<void>;
+  verifyStandardPaymentSignature(input: {
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }): boolean;
   verifyWebhookSignature(rawBody: string, signature: string): boolean;
   initiateRefund(providerPaymentId: string, amountPaise: number): Promise<{ providerRefundId: string }>;
 }
 
 export class RazorpayRouteProvider implements PaymentProvider {
+  private readonly client: Razorpay;
+
   constructor(
     private readonly keyId: string,
     private readonly keySecret: string,
     private readonly webhookSecret: string,
-  ) {}
+  ) {
+    this.client = new Razorpay({
+      key_id: this.keyId,
+      key_secret: this.keySecret,
+    });
+  }
 
   async createOrder(input: CreateOrderInput): Promise<PaymentOrderResult> {
-    const payload: Record<string, unknown> = {
-      amount: input.amountPaise,
-      currency: input.currency,
+    if (!Number.isFinite(input.amountPaise) || input.amountPaise < 100) {
+      throw new Error('Minimum order amount is 100 paise (INR 1.00).');
+    }
+
+    const payload: {
+      amount: number;
+      currency: string;
+      receipt: string;
+      transfers?: Array<{ account: string; amount: number; currency: string; on_hold: 0 }>;
+    } = {
+      amount: Math.round(input.amountPaise),
+      currency: input.currency || 'INR',
       receipt: input.receipt,
     };
 
@@ -69,33 +108,23 @@ export class RazorpayRouteProvider implements PaymentProvider {
         {
           account: input.salonLinkedAccountId,
           amount: input.salonTransferAmountPaise,
-          currency: input.currency,
+          currency: input.currency || 'INR',
           on_hold: 0,
         },
       ];
     }
 
-    const auth = Buffer.from(`${this.keyId}:${this.keySecret}`).toString('base64');
-    const res = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${auth}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+    const data = (await this.client.orders.create(payload)) as {
+      id: string;
+      amount: number;
+      currency: string;
+    };
 
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Razorpay order creation failed (${res.status}): ${text}`);
-    }
-
-    const data = (await res.json()) as { id: string; amount: number; currency: string };
     return {
       provider: 'razorpay',
       providerOrderId: data.id,
-      amountPaise: data.amount,
-      currency: data.currency,
+      amountPaise: Number(data.amount),
+      currency: String(data.currency || input.currency || 'INR'),
       keyId: this.keyId,
     };
   }
@@ -160,6 +189,19 @@ export class RazorpayRouteProvider implements PaymentProvider {
         'Content-Type': 'application/json',
       },
     }).catch(() => {});
+  }
+
+  verifyStandardPaymentSignature(input: {
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }): boolean {
+    return verifyRazorpayStandardSignature(
+      input.orderId,
+      input.paymentId,
+      input.signature,
+      this.keySecret,
+    );
   }
 
   verifyWebhookSignature(rawBody: string, signature: string): boolean {
@@ -236,6 +278,15 @@ export class MockPaymentProvider implements PaymentProvider {
       usage: 'single_use',
       status: 'active',
     };
+  }
+
+  verifyStandardPaymentSignature(input: {
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }): boolean {
+    if (!input.orderId || !input.paymentId || !input.signature) return false;
+    return input.signature === 'mock_valid_signature' || input.signature.trim().length >= 8;
   }
 
   verifyWebhookSignature(_rawBody: string, signature: string): boolean {

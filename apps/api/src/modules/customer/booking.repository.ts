@@ -5,6 +5,7 @@ import {
   gt,
   inArray,
   lt,
+  or,
   sql,
   bookings,
   bookingItems,
@@ -282,7 +283,12 @@ export class BookingRepository {
     const [payment] = await this.db
       .select()
       .from(payments)
-      .where(eq(payments.providerOrderId, providerOrderOrQrId))
+      .where(
+        or(
+          eq(payments.providerOrderId, providerOrderOrQrId),
+          sql`${payments.rawPayload}->>'orderId' = ${providerOrderOrQrId}`,
+        ),
+      )
       .orderBy(desc(payments.createdAt))
       .limit(1);
     return payment ?? null;

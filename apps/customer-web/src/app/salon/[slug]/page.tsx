@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@salonbridge/ui';
+import { RazorpayCheckoutButton } from '@/components/razorpay-checkout-button';
 import { apiFetch } from '@/lib/api';
 
 interface ServiceItem {
@@ -340,11 +341,79 @@ export default function SalonDetailPage({ params }: { params: Promise<{ slug: st
                 <span>₹{(totalPricePaise / 100).toFixed(0)}</span>
               </div>
               <div className="mt-3 flex flex-col gap-2">
+                <RazorpayCheckoutButton
+                  amountPaise={totalPricePaise}
+                  merchantName={data.salon.name}
+                  description={`Booking at ${data.salon.name}`}
+                  disabled={!selectedSlot || totalPricePaise < 100}
+                  label="Pay Online (Razorpay Checkout)"
+                  prepareOrder={async () => {
+                    setError(null);
+                    setBookingSuccess(null);
+                    const res = await apiFetch<{
+                      booking: { id: string; bookingCode: string; totalAmountPaise: number; status: string };
+                      paymentOrder: { providerOrderId: string; amountPaise?: number; currency?: string } | null;
+                      paymentQr: DynamicQrState | null;
+                    }>('/api/v1/customer/bookings', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        holdId: holdId || undefined,
+                        salonId: data.salon.id,
+                        serviceIds: selectedServices,
+                        startAt: selectedSlot,
+                        paymentMode: 'online',
+                      }),
+                    });
+
+                    if (res.paymentOrder?.providerOrderId && !res.paymentOrder.providerOrderId.startsWith('order_mock_')) {
+                      setPendingBooking(res.booking);
+                      return {
+                        order_id: res.paymentOrder.providerOrderId,
+                        amount: res.booking.totalAmountPaise,
+                        currency: 'INR',
+                      };
+                    }
+
+                    const fallbackOrderRes = await fetch('/api/create-order', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        amount: res.booking.totalAmountPaise,
+                        currency: 'INR',
+                        receipt: res.booking.bookingCode,
+                      }),
+                    });
+                    const fallbackOrder = (await fallbackOrderRes.json()) as {
+                      order_id?: string;
+                      amount?: number;
+                      currency?: string;
+                      error?: string;
+                    };
+                    if (!fallbackOrderRes.ok || !fallbackOrder.order_id) {
+                      throw new Error(fallbackOrder.error || 'Failed to create Razorpay order.');
+                    }
+                    setPendingBooking(res.booking);
+                    return {
+                      order_id: fallbackOrder.order_id,
+                      amount: Number(fallbackOrder.amount ?? res.booking.totalAmountPaise),
+                      currency: String(fallbackOrder.currency ?? 'INR'),
+                    };
+                  }}
+                  onVerified={({ order_id, payment_id }) => {
+                    setPaymentQr(null);
+                    setPendingBooking(null);
+                    setBookingSuccess(
+                      `Payment verified & booking confirmed! Order: ${order_id} · Payment: ${payment_id}`,
+                    );
+                  }}
+                  onError={(msg) => setError(msg)}
+                />
                 <Button
                   disabled={!selectedSlot}
+                  variant="outline"
                   onClick={() => void handleConfirmBooking('online')}
                 >
-                  Pay Online (UPI / Card)
+                  Pay via Dynamic UPI QR
                 </Button>
                 <Button
                   disabled={!selectedSlot}

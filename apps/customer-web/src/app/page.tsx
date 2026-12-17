@@ -11,9 +11,12 @@ export default function HomePage() {
       <p className="mt-2 max-w-xl text-zinc-600">
         Browse verified salon services, check live specialist availability, and book real-time appointment slots.
       </p>
-      <div className="mt-6 flex gap-3">
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link href="/search">
           <Button>Explore Salons</Button>
+        </Link>
+        <Link href="/checkout">
+          <Button variant="outline">Razorpay Checkout</Button>
         </Link>
         <Link href="/bookings">
           <Button variant="outline">My Bookings</Button>
